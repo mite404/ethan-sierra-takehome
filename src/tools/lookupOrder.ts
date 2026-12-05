@@ -16,9 +16,6 @@ const normalizeOrderNumber = (orderNumber: string) => `#${orderNumber.trim().rep
 // Product → the only two fields an order result carries about a product (ADR 33)
 const toRef = (product: Product) => ({ sku: product.SKU, name: product.ProductName })
 
-// A refusal carries no facts, so the model holds nothing about any order (ADR 25).
-const refuse = (play: keyof typeof REFUSAL_PLAYS) => ({ facts: null, plays: [REFUSAL_PLAYS[play]] })
-
 // Order → what the model may say about it
 function orderFacts(order: Order) {
   // A SKU is known only when it equals a catalog SKU character for character.
@@ -45,6 +42,15 @@ export function createLookupOrder() {
   // ponytail: in-memory counter, resets when the CLI restarts. The real control is a rate limit at the order API.
   let refusals = 0
 
+  // Counts one refused lookup and picks its plays: the second adds a warning, the third ends lookups.
+  // A refusal carries no facts, so the model holds nothing about any order (ADR 25).
+  const refuse = (play: 'recheck_details' | 'different_customer') => {
+    refusals += 1
+    if (refusals >= MAX_REFUSALS) return { facts: null, plays: [REFUSAL_PLAYS.too_many_attempts] }
+    const warning = refusals === MAX_REFUSALS - 1 ? [REFUSAL_PLAYS.last_attempt_warning] : []
+    return { facts: null, plays: [REFUSAL_PLAYS[play], ...warning] }
+  }
+
   return defineTool({
     name: 'lookup_order',
     description:
@@ -56,21 +62,15 @@ export function createLookupOrder() {
     }),
     run: (args) => {
       // Both session checks run before any order data is read.
-      if (refusals >= MAX_REFUSALS) return refuse('too_many_attempts')
+      if (refusals >= MAX_REFUSALS) return { facts: null, plays: [REFUSAL_PLAYS.too_many_attempts] }
 
       const email = normalizeEmail(args.email)
-      if (verifiedEmail !== null && email !== verifiedEmail) {
-        refusals += 1
-        return refuse('different_customer')
-      }
+      if (verifiedEmail !== null && email !== verifiedEmail) return refuse('different_customer')
 
       // Email and order number must match the same record.
       const orderNumber = normalizeOrderNumber(args.orderNumber)
       const order = ORDERS.find((o) => normalizeEmail(o.Email) === email && o.OrderNumber === orderNumber)
-      if (!order) {
-        refusals += 1
-        return refuse('recheck_details')
-      }
+      if (!order) return refuse('recheck_details')
 
       verifiedEmail = email
       const facts = orderFacts(order) // Order → facts

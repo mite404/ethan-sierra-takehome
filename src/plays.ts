@@ -52,7 +52,7 @@ const ORDER_RULES: OrderRule[] = [
   },
 ]
 
-/** The one play returned with each kind of refused order lookup. A refusal carries no facts. */
+/** The plays a refused order lookup can return. A refusal carries no facts. */
 export const REFUSAL_PLAYS = {
   recheck_details: {
     play: 'recheck_details',
@@ -64,7 +64,11 @@ export const REFUSAL_PLAYS = {
   },
   too_many_attempts: {
     play: 'too_many_attempts',
-    hint: "Say that after three lookups that didn't match, you are closing this chat to keep order details safe. Ask them to start a new one with their confirmation email to hand.",
+    hint: "Say this was the third lookup that didn't match, so you are closing this chat to keep order details safe. Ask them to start a new one with their confirmation email to hand.",
+  },
+  last_attempt_warning: {
+    play: 'last_attempt_warning',
+    hint: "After the refusal, say plainly that they have one try left in this chat: if the next lookup doesn't match either, the chat will close.",
   },
 } satisfies Record<string, Play>
 

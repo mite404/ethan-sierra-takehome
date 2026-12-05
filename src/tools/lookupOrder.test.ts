@@ -169,26 +169,41 @@ describe('too many refused lookups', () => {
     expect(lookup(tool, JOHN, '#W001').facts).toMatchObject({ status: 'delivered' })
   })
 
-  it('refuses every lookup after three refusals, even a valid one', () => {
+  it('warns on the second refusal that one try is left', () => {
     const tool = createLookupOrder()
+
     expect(lookup(tool, JOHN, '#W999').playNames).toEqual(['recheck_details'])
-    expect(lookup(tool, JOHN, '#W998').playNames).toEqual(['recheck_details'])
-    expect(lookup(tool, JOHN, '#W997').playNames).toEqual(['recheck_details'])
+    expect(lookup(tool, JOHN, '#W998').playNames).toEqual(['recheck_details', 'last_attempt_warning'])
+  })
 
-    const fourth = lookup(tool, JOHN, '#W001')
+  it('ends lookups on the third refusal, and refuses even a valid lookup after it', () => {
+    const tool = createLookupOrder()
+    lookup(tool, JOHN, '#W999')
+    lookup(tool, JOHN, '#W998')
 
-    expect(fourth.facts).toBeNull()
-    expect(fourth.playNames).toEqual(['too_many_attempts'])
-    expect(fourth.text).not.toContain('TRK123456789')
+    const third = lookup(tool, JOHN, '#W997')
+    const afterwards = lookup(tool, JOHN, '#W001') // valid, but the session is over
+
+    expect(third.facts).toBeNull()
+    expect(third.playNames).toEqual(['too_many_attempts'])
+    expect(afterwards.facts).toBeNull()
+    expect(afterwards.playNames).toEqual(['too_many_attempts'])
+    expect(afterwards.text).not.toContain('TRK123456789')
   })
 
   it("counts attempts at another customer's order toward the three", () => {
     const tool = createLookupOrder()
     lookup(tool, JOHN, '#W001') // verified as John
     expect(lookup(tool, JANE, '#W002').playNames).toEqual(['different_customer'])
-    expect(lookup(tool, 'alice.johnson@example.com', '#W003').playNames).toEqual(['different_customer'])
-    expect(lookup(tool, 'bob.brown@example.com', '#W004').playNames).toEqual(['different_customer'])
+    expect(lookup(tool, 'alice.johnson@example.com', '#W003').playNames).toEqual([
+      'different_customer',
+      'last_attempt_warning',
+    ])
 
+    const third = lookup(tool, 'bob.brown@example.com', '#W004') // a valid pair for Bob
+
+    expect(third.playNames).toEqual(['too_many_attempts'])
+    expect(third.text).not.toContain('SOCH010')
     expect(lookup(tool, JOHN, '#W001').playNames).toEqual(['too_many_attempts'])
   })
 })
