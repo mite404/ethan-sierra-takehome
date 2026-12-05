@@ -85,7 +85,7 @@ Arguments: `query`, `tags` (limited to the catalog's real tags), and `intent`.
 
 Facts: `intent` (`browsing` or `specific`), `matches` (up to three products, each with
 name, SKU, description, tags, inventory, and a flavour), and `pairing` (one product, or
-none).
+none; always none when intent is `browsing`).
 
 | Play | Fires when | Hint | Sell |
 | --- | --- | --- | --- |
@@ -101,6 +101,12 @@ moment: the app has no cart, and a `specific` search is the customer settling on
 
 The threshold of 20 is a placeholder. Today it fires for the Protein Bars and the
 Lampshade, which both have 14.
+
+Code limits how often the selling plays are returned (ADR entry 34). `pairs_well` is
+returned once per session: after that, no search carries a `pairing` or the play, whatever
+the product. `low_stock` is returned once for each product; after that the product no
+longer triggers the play, though its `inventory` is still reported. A search that offers no
+pairing (a `browsing` search, or a product with nothing to pair) does not use the offer up.
 
 ## issue_early_risers_code
 

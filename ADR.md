@@ -4,7 +4,7 @@ Short log of design decisions and the tradeoffs behind them. Newest entries go a
 
 ## 1. One tool loop, not a router graph
 
-2026-11-26. A single LLM loop picks tools; code does not classify intent into graph nodes.
+2026-11-26. A single LLM loop picks tools. Code does not classify intent into graph nodes.
 Real conversations mix intents in one message ("where's my order, and what goes with it?"),
 which a router handles worst. Tradeoff: orchestration order is less predictable, so
 determinism has to live in the tools (see 3).
@@ -18,7 +18,7 @@ Tradeoff: some overlap is possible later (for example order lookup and product l
 ## 3. Business rules are enforced inside tools, not in the prompt
 
 2026-11-26. The promo tool checks the Pacific clock itself, and the order tool checks that
-email and order number match the same record. The prompt can be ignored or jailbroken; code
+email and order number match the same record. The prompt can be ignored or jailbroken. Code
 cannot. Tradeoff: rules are spread across tools instead of sitting in one readable prompt.
 
 ## 4. Slot-filling is a tool precondition
@@ -31,25 +31,27 @@ flow without a state machine. Tradeoff: the model decides how to ask, so wording
 
 2026-11-26. Every tool result is `{ facts, plays }`. Facts are data the reply may state. A
 play is one suggested conversational move (for example `offer_pairing`), chosen by a plain
-lookup table in code. Tradeoff: a play is a hint, so the model may still skip it; evals
+lookup table in code. Tradeoff: a play is a hint, so the model may still skip it. Evals
 check that it does not.
 
 ## 6. The same model writes the reply
 
 2026-11-26. No separate copywriter call. One system prompt holds the brand voice, so tone
 is judged against one context and each turn costs one model pass after tools. Tradeoff:
-voice and policy share a prompt; split out a writer only if tuning one breaks the other.
+voice and policy share a prompt. Split out a writer only if tuning one breaks the other.
 
 ## 7. Cross-sell is verified first, then opt-in
 
 2026-11-26. Only a successful `lookup_order` can emit the `offer_pairing` play, so purchase
 history is never used for an unverified person. The agent offers once and gives product
-detail only when the customer says yes. Tradeoff: fewer upsell moments than an always-on
-recommender.
+detail only when the customer says yes. The offer works like a storefront that knows what
+you bought and, on your next visit, recommends similar items in the same category: it rests
+on a real purchase, not a guess (reason added 2026-12-05). Tradeoff: fewer upsell moments
+than an always-on recommender.
 
 ## 8. Promo code only on explicit request
 
-2026-11-26. No play ever produces a discount code; the brief says the customer must
+2026-11-26. No play ever produces a discount code. The brief says the customer must
 explicitly ask for the Early Risers Promotion. Outside 8:00-10:00 AM Pacific the tool
 returns a refusal with the window, which the agent relays. If the customer asks whether any
 discounts exist, the agent may describe the promotion and ask if they want a code.
@@ -64,7 +66,7 @@ already constrains arguments to the schema, so zod mostly catches bad values. Ch
 Completions is non-strict by default, so we set `strict: true` on every tool (docs checked
 2026-11-27).
 
-## 10. Validation errors go back to the model; two strikes removes the tool
+## 10. Validation errors go back to the model, and two strikes remove the tool
 
 2026-11-28. A failed zod parse is returned as the tool result so the model can correct
 itself. A strike is only an argument the schema does not define, which only the model can
@@ -102,7 +104,7 @@ less complete, but nothing is invented.
 2026-11-26. CoderPad's run target is `npm run main` (`tsx src/index.ts`) and its test target
 is `npm run test` (Jest via `@swc/jest`), so the repo uses the same scripts and entry point.
 Tests are named `<file>.test.ts` and sit beside the file they test (changed 2026-12-05 from
-the template's `.spec.ts`; Jest's default pattern runs both, so no config changed).
+the template's `.spec.ts`, and Jest's default pattern runs both, so no config changed).
 Tradeoff: `@swc/jest` strips types without checking them, so type errors only surface
 through `tsc --noEmit`, not the test target.
 
@@ -120,7 +122,7 @@ small tables to keep in step instead of one prompt paragraph.
 `patient_guide`, and `calm_direct`, so traces and simulations can assert tone. Code checks
 the reply against the mood and retries once. Tradeoff: code learns the mood after plays
 are attached, so it catches a bad reply instead of withholding the play. The live probe
-confirmed it on 2026-12-05; the exact shapes are in PRD section 5. The field was called
+confirmed it on 2026-12-05. The exact shapes are in PRD section 5. The field was called
 `register` in drafts and renamed to `mood`, a plainer word for the same thing.
 
 ## 17. `calm_direct` turns the brand down, not off
@@ -131,9 +133,9 @@ Tradeoff: the agent has no refund or handoff tool, so it can only state what it 
 
 ## 18. Chat Completions with our own message array
 
-2026-11-27. History lives in a local array and is resent each call; no server-side
+2026-11-27. History lives in a local array and is resent each call, with no server-side
 conversation state (`previous_response_id`). The loop is fully visible and traceable, with
-fewer moving parts. The `openai` package is the HTTP client for its types and retries; we
+fewer moving parts. The `openai` package is the HTTP client for its types and retries. We
 call only `chat.completions.create`. Tradeoff: we resend the full history each turn and
 must trim it ourselves.
 
@@ -163,17 +165,17 @@ code. The model name is one constant, since OpenAI lists a 2027-01-14 shutdown d
 2026-11-28. The brief says "8:00 - 10:00 AM in Pacific Time" and "a unique discount code for
 that user", and no more. We read the window as 8:00:00 to 9:59:59 and "that user" as one code
 per CLI session, since there are no accounts. `SCOUT_NOW` overrides the clock for demos.
-Tradeoff: both readings are guesses; each is one line to change.
+Tradeoff: both readings are guesses, and each is one line to change.
 
-## 23. Product search is tags plus stemmed keywords; a miss becomes a question
+## 23. Product search is tags plus stemmed keywords, and a miss becomes a question
 
 2026-11-28. `search_products` filters by exact tags the model picks from the real tag list,
 then ranks by keyword hits. Keywords and catalog words get naive suffix stripping first
-(`ing`, `es`, `s`, `e`; not the Porter algorithm), so "hike" matches "Hiking". A search with
+(`ing`, `es`, `s`, `e`, not the Porter algorithm), so "hike" matches "Hiking". A search with
 no hit returns the `ask_one_question` play, so the customer gets a clarifying question, not
 a wrong product.
 Tradeoff: it misses synonyms ("bag"), related roots ("flying" and "flight"), and
-words inside words ("lamp" in "Lampshade"); the model's tag choice and the question cover
+words inside words ("lamp" in "Lampshade"). The model's tag choice and the question cover
 those. Returning the whole catalog would be more forgiving at ten products but does not
 scale. The ranking is one function to swap for Porter2 stemming or embeddings.
 
@@ -181,20 +183,20 @@ scale. The ranking is one function to swap for Porter2 stemming or embeddings.
 
 2026-11-28. Eight is the worst legitimate turn: three tool calls and a reply, one corrected
 argument error per tool, and one reply retry. Past that the loop is stuck, so it prints a
-fixed plain line and the session continues. The cap is per turn; a session has no turn
-limit. Tradeoff: the number is derived, not measured; simulations may move it.
+fixed plain line and the session continues. The cap is per turn. A session has no turn
+limit. Tradeoff: the number is derived, not measured. Simulations may move it.
 
 ## 25. A session sees one customer's orders, enforced in the tool
 
 2026-11-28. `lookup_order` returns one order, only when email and order number match the
 same record, and gives an identical refusal whichever detail was wrong. The first success
-binds the session to that email; a different email is refused before any data is read, and
+binds the session to that email. A different email is refused before any data is read, and
 a session gets three tries: the second refusal warns that one is left, and on the third
 Scout explains why and the app quits. The verified email and the refusal count live
 inside the tool, outside the conversation, so the model can neither read nor set them.
 Every refusal returns `facts: null` and one play, so the model never holds another
 customer's data and no prompt can make it leak any. Tradeoff: this is verification, not
-authentication; anyone with both details sees that order, and the real fix is a signed-in
+authentication. Anyone with both details sees that order, and the real fix is a signed-in
 session.
 
 ## 26. Flavour prompts borrow the shape of tested outdoor reviews
@@ -231,7 +233,7 @@ only purchase history Scout has. Tradeoff: some pairings rest on one generic sha
 2026-12-05. We add `strict`, `noEmit`, and `types`, and change module resolution from
 `node` to `node16`, because the type-aware linter (tsgolint) rejects the old setting and
 does not find Jest's globals on its own. Only `tsc`, the linter, and the editor read this
-file; `tsx` and Jest do not type-check, so the run and test targets behave as in the template.
+file. `tsx` and Jest do not type-check, so the run and test targets behave as in the template.
 
 ## 31. A tool call always wins over reply text
 
@@ -253,7 +255,7 @@ the customer can read: the fixed snag line, the tool-unavailable reply, or the m
 message. Code writes the status line, not the model, so it cannot promise anything. A
 customer who can see what is happening, including when it goes wrong, trusts the agent more.
 
-## 33. An order result names products; product details stay in `search_products`
+## 33. An order result names products, and product details stay in `search_products`
 
 2026-12-05. `lookup_order` returns items and pairings as `{ sku, name }` only, and
 `pairings` is empty unless the order is `delivered`: until the customer holds the order,
@@ -261,3 +263,16 @@ Scout has not earned the trust to sell them another. Descriptions, tags, and sto
 `search_products`, which the model calls when the customer says yes to a pairing.
 The model then never holds a product to sell before the offer is allowed. Tradeoff: a
 pairing the customer accepts costs one more tool call.
+
+## 34. Code enforces "say it once" for the selling plays in product search
+
+2026-12-05. `search_products` is made once per session and remembers which selling plays it
+has returned. `pairs_well` is returned once per session, after which no product carries a
+`pairing`: a shop clerk offers a recommendation once per visit, not at every item the
+customer looks at. `low_stock` is returned once per product, though `inventory` is always
+reported. The post-delivery `offer_pairing` is a separate offer (entry 7), so a session can
+carry one of each. The clerk's offer while shopping comes from what the customer is looking
+at, and the post-delivery offer comes from what they bought. The hints already said "once",
+but that left the promise to the model reading its own history. Now a repeat cannot happen
+because the play is not in the result. Tradeoff: the tool records that it returned a play,
+not that Scout said it, so a play the `calm_direct` mood skipped is still used up.

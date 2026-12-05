@@ -111,17 +111,24 @@ no order data; and the fourth lookup after three refusals is refused even when v
 
 - Arguments: `query` (keywords), `tags` (a list limited to the catalog's real tags, may be
   empty), and `intent`.
-- When `tags` is not empty, keep only products that carry at least one of them.
+- When `tags` is not empty, keep only products that carry at least one of them. Each of
+  those is a match even when no query word hits; the query then only ranks them.
 - Match each query word of three letters or more against name, tags, and description,
   after stripping the endings `ing`, `es`, `s`, and `e` from both sides, so "hike" matches
   "Hiking". A word that would shrink below three letters is kept whole. Rank by number of
   hits and return the top three.
-- A SKU in the query matches only a verbatim catalog SKU, so `SOBN008` never finds
-  `SOSV008`.
+- A SKU in the query matches a catalog SKU whole, ignoring case, so `sosv008` finds
+  `SOSV008` and `SOBN008` never does. (Order SKUs in `lookup_order` still match verbatim:
+  that compares Sierra's data with Sierra's data, not customer typing.)
 - The ranking is one pure function, so it can be swapped without touching the tool.
 - Attach a flavour to each match from its tags (TONE.md section 2).
-- Compute `pairing` for the top match with the scoring function `lookup_order` uses.
+- Compute `pairing` for the top match with the scoring function `lookup_order` uses, and
+  only when intent is `specific`. A browsing result holds no product to sell.
 - Attach plays (TRIGGERS.md).
+- The tool is made by `createSearchProducts()`, once per session, because it remembers
+  which selling plays it has already returned. `pairs_well` is returned once per session,
+  and after that `pairing` is empty for every product. `low_stock` is returned once per
+  product; `inventory` is a fact and is always reported (ADR entry 34).
 - Mark the keyword match with a `ponytail:` comment: it has no synonyms, and the upgrade
   is embeddings.
 
@@ -129,7 +136,9 @@ no order data; and the fourth lookup after three refusals is refused even when v
 `Food & Beverage` returns only the two food products, a nonsense query returns
 `ask_one_question`, every product gets the flavour listed in TONE.md, `low_stock`
 fires for the two products with 14 in stock, and a `specific` search for "jetpack" carries
-`pairs_well` with the Hairbrush while one for "lampshade" carries no pairing.
+`pairs_well` with the Hairbrush while one for "lampshade" carries no pairing. Within one
+session, `pairs_well` is returned once and never again, even for a different product;
+`low_stock` is returned once for each product; and a new session starts fresh.
 
 ## 5. `issue_early_risers_code`
 
