@@ -110,7 +110,8 @@ pairing (a `browsing` search, or a product with nothing to pair) does not use th
 
 ## issue_early_risers_code
 
-Facts: `code` or `null`, `percentOff` (10), `window`, `nowPacific`.
+Facts: `code` or `null`, `percentOff` (10), `window` (the text
+`8:00 to 10:00 AM Pacific Time`), and `nowPacific` (such as `7:59 AM`).
 
 | Play | Fires when | Hint | Sell |
 | --- | --- | --- | --- |
@@ -118,7 +119,8 @@ Facts: `code` or `null`, `percentOff` (10), `window`, `nowPacific`.
 | `invite_back` | outside the window | Say the promotion runs 8:00 to 10:00 AM Pacific Time and give the current Pacific time. Invite them back. Give no code. | |
 
 - The window is 8:00:00 to 9:59:59 AM in `America/Los_Angeles`.
-- One code per session. Asking again returns the same code.
+- One code per session. Asking again returns the same code, even after the window closes.
+- A session refused outside the window gets a code if it asks again once the window opens.
 - No play in any table issues a code. Only this tool does, and only when called.
 
 ## Expected plays for every order in the dataset

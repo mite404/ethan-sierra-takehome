@@ -160,13 +160,6 @@ choice to make. It supports strict tools and JSON-schema replies per OpenAI's do
 a small model follows long prompts less reliably, so the prompt stays short and rules live in
 code. The model name is one constant, since OpenAI lists a 2027-01-14 shutdown date.
 
-## 22. Promo window edges and code uniqueness are our reading of the brief
-
-2026-11-28. The brief says "8:00 - 10:00 AM in Pacific Time" and "a unique discount code for
-that user", and no more. We read the window as 8:00:00 to 9:59:59 and "that user" as one code
-per CLI session, since there are no accounts. `SCOUT_NOW` overrides the clock for demos.
-Tradeoff: both readings are guesses, and each is one line to change.
-
 ## 23. Product search is tags plus stemmed keywords, and a miss becomes a question
 
 2026-11-28. `search_products` filters by exact tags the model picks from the real tag list,
@@ -276,3 +269,23 @@ at, and the post-delivery offer comes from what they bought. The hints already s
 but that left the promise to the model reading its own history. Now a repeat cannot happen
 because the play is not in the result. Tradeoff: the tool records that it returned a play,
 not that Scout said it, so a play the `calm_direct` mood skipped is still used up.
+
+## 35. Early Risers: a pure function decides if the promotion is open
+
+2026-12-05. `isOpen(promo, now)` is a pure function: given the same promotion and time it
+always returns the same answer, and it reads no clock itself. The tool does the acting. It
+reads the clock it was handed, calls `isOpen`, issues the code, and remembers it for the
+session. Tests hand it a stopped clock, and `SCOUT_NOW` sets the clock for a demo. The
+promotion's facts (name, code word, percent off, time zone, start hour, end hour) live in
+one constant that feeds both the window text Scout states and the hours the code enforces,
+so they cannot disagree, and a second promotion is a second constant passed to the same
+function. Four rules sit around that function. A code already issued is still returned after
+the window closes: the customer earned it inside the window, so asking for it again later
+gives the same code, not a refusal. A refusal does not use anything up, so a customer turned
+away outside the window gets a code if they ask again once it opens. The facts are plain
+text the model can repeat as written, `8:00 to 10:00 AM Pacific Time` for the window and a
+time such as `7:59 AM` for now, so it never has to format a time or work out a time zone
+itself. The code is human readable and still unique, such as `RISER10-K7QF`: a word, the
+percent off taken from the constant, and four random characters that leave out `I`, `O`,
+`0`, and `1`. Tradeoff: the constant assumes a daily window in one time zone, so a promotion
+with another kind of rule, such as a date range, needs a new field.

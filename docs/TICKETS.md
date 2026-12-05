@@ -144,18 +144,25 @@ session, `pairs_well` is returned once and never again, even for a different pro
 
 **Goal:** a discount code that only the clock can unlock.
 
-- Keep the promotion's facts in one constant: name, code prefix, percent off, time zone,
+- Keep the promotion's facts in one constant: name, code word, percent off, time zone,
   start hour, and end hour. The play hints and the facts are built from it, so the hours
   Scout states cannot disagree with the hours the code enforces.
 - `isOpen(promo, now)` is a pure function that returns true or false. The tool does the
   acting: it reads the clock, calls `isOpen`, issues the code, and saves it to the session.
-- The tool takes a `now` function, so specs can set the time.
+- The tool is made by `createEarlyRisers(now)`, once per session. `now` is a function
+  that returns the current time, so tests can set it.
 - Convert to `America/Los_Angeles` with `Intl.DateTimeFormat`. The window is 8:00:00 to
   9:59:59 AM.
-- Generate the code with `crypto.randomBytes`, in the form `EARLY-XXXXXX`.
-- One code per session. A repeat request returns the same code.
-- `SCOUT_NOW` environment variable overrides the clock, so the feature can be demoed
-  outside the window. The trace shows when it is set.
+- The code is human readable and unique: the code word, the percent off, a dash, and four
+  random characters, such as `RISER10-K7QF`. The percent comes from the constant. The
+  four characters come from `crypto.randomInt` and leave out `I`, `O`, `0`, and `1`.
+  Mark it with a `ponytail:` comment: random is not guaranteed unique, and a real system
+  records issued codes.
+- One code per session. A repeat request returns the same code, even after the window
+  closes.
+- `SCOUT_NOW` environment variable overrides the clock when no `now` is passed in, so the
+  feature can be demoed outside the window. A value that is not a date stops the app with
+  a message naming `SCOUT_NOW`. The trace shows when it is set.
 
 **Done when:** specs pass at 7:59, 8:00, 9:59, and 10:00 Pacific, on a date in daylight
 time and a date in standard time, and two sessions get different codes.
