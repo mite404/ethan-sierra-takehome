@@ -1,0 +1,96 @@
+import { z } from 'zod'
+import { CATALOG, type Product } from '../data'
+import { flavourFor, pairingsFor, searchPlays } from '../plays'
+import { defineTool } from '../tool'
+
+const MAX_MATCHES = 3
+const LOW_STOCK_AT_OR_BELOW = 20 // placeholder threshold (docs/TRIGGERS.md)
+
+// Every tag in the catalog, so the model can only filter by a tag that exists.
+const CATALOG_TAGS = [...new Set(CATALOG.flatMap((p) => p.Tags))]
+
+// 'hiking' → 'hik', 'skis' → 'ski'. A word that would shrink below three letters is kept whole.
+const stem = (word: string) => {
+  const stemmed = word.replace(/(ing|es|s|e)$/, '')
+  return stemmed.length >= 3 ? stemmed : word
+}
+
+// text → the set of stemmed words of three letters or more
+const wordsIn = (text: string) => new Set((text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => w.length >= 3).map(stem))
+
+// Each product with the words of its name, description, and tags, built once when this module loads.
+const INDEX = CATALOG.map((product) => ({
+  product,
+  words: wordsIn([product.ProductName, product.Description, ...product.Tags].join(' ')),
+}))
+
+// Product → what a search result says about it
+const toMatch = (product: Product) => ({
+  name: product.ProductName,
+  sku: product.SKU,
+  description: product.Description,
+  tags: product.Tags,
+  inventory: product.Inventory,
+  flavour: flavourFor(product.Tags),
+})
+
+// (query, tags) → the best matches, most query hits first, ties in catalog order.
+// With tags, only tagged products are kept and each one is a match; the query only ranks them.
+// ponytail: keyword match with naive suffix stripping, no synonyms ("bag" misses the Backpack). Upgrade to embeddings.
+function rankProducts(query: string, tags: string[]): Product[] {
+  const queryWords = [...wordsIn(query)]
+  const querySkus = new Set(query.toUpperCase().match(/[A-Z0-9]+/g) ?? []) // a SKU matches whole, ignoring case
+
+  return INDEX.filter(({ product }) => tags.length === 0 || product.Tags.some((t) => tags.includes(t)))
+    .map(({ product, words }) => ({
+      product,
+      hits: queryWords.filter((w) => words.has(w)).length + (querySkus.has(product.SKU) ? 1 : 0),
+    }))
+    .filter(({ hits }) => hits > 0 || tags.length > 0)
+    .sort((a, b) => b.hits - a.hits) // stable sort, so ties keep catalog order
+    .slice(0, MAX_MATCHES)
+    .map(({ product }) => product)
+}
+
+/**
+ * Makes the `search_products` tool for one session. Call it once per session: the tool
+ * remembers which selling plays it has already returned, so each is said once (ADR 34).
+ */
+export function createSearchProducts() {
+  let pairingOffered = false // one pairing offer per session
+  const lowStockFlagged = new Set<string>() // SKUs already flagged as low stock
+
+  return defineTool({
+    name: 'search_products',
+    description:
+      'Searches the Sierra Outfitters catalog and returns matching products with description, tags, and stock. Use it for any product question or recommendation.',
+    status: 'searching the catalog...',
+    schema: z.strictObject({
+      query: z
+        .string()
+        .describe('Keywords for what the customer wants, such as "backpack hiking" or a product name. Use product words, not the whole sentence.'),
+      tags: z
+        .array(z.enum(CATALOG_TAGS))
+        .describe('Catalog tags that fit what the customer wants, chosen from the allowed list. Pass an empty list when none clearly fits.'),
+      intent: z
+        .enum(['browsing', 'specific'])
+        .describe('"browsing" when the customer is unsure or exploring; "specific" when they named a product or a clear need.'),
+    }),
+    run: ({ query, tags, intent }) => {
+      const matches = rankProducts(query, tags) // (query, tags) → Product[]
+
+      // A pairing is held only when it may be offered: a specific search, once per session.
+      const top = matches[0]
+      const pairing = (intent === 'specific' && !pairingOffered && top && pairingsFor([top], 1)[0]) || null
+      if (pairing) pairingOffered = true
+
+      const newLowStock = matches.filter((p) => p.Inventory <= LOW_STOCK_AT_OR_BELOW && !lowStockFlagged.has(p.SKU))
+      newLowStock.forEach((p) => lowStockFlagged.add(p.SKU))
+
+      return {
+        facts: { intent, matches: matches.map(toMatch), pairing: pairing ? toMatch(pairing) : null },
+        plays: searchPlays({ intent, matchCount: matches.length, hasPairing: pairing !== null, hasNewLowStock: newLowStock.length > 0 }),
+      }
+    },
+  })
+}

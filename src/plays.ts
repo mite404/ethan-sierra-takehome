@@ -89,3 +89,51 @@ export function pairingsFor(items: Product[], limit: number): Product[] {
     .sort((a, b) => score(b) - score(a)) // stable sort, so ties keep catalog order
     .slice(0, limit)
 }
+
+// Flavours from docs/TONE.md section 2: how Scout talks about one product, picked from its tags.
+// Buckets are checked in this order and the first match wins.
+const FLAVOURS: { flavour: string; tags: string[] }[] = [
+  { flavour: 'gear_nerd', tags: ['High-Tech', 'Advanced Cloaking', 'Personal Flight', 'Safety-Enhanced', 'Stealth'] },
+  { flavour: 'trail_fuel', tags: ['Food & Beverage'] },
+  { flavour: 'trail_guide', tags: ['Hiking', 'Outdoor Gear', 'Backpack', 'Skis', 'Snow', 'Winter'] },
+  { flavour: 'explorer', tags: ['Explorer', 'Trailblazing', 'Rugged Design'] },
+  { flavour: 'base_camp', tags: ['Home Decor', 'Lighting', 'Luxury', 'Interior Style', 'Modern Design', 'Fashion', 'Lifestyle'] },
+]
+
+/** The flavour for a product's tags, or undefined when no tag sets one. */
+export function flavourFor(tags: string[]): string | undefined {
+  return FLAVOURS.find((bucket) => bucket.tags.some((t) => tags.includes(t)))?.flavour // tags → flavour
+}
+
+// What the search rules look at. The tool works these out, including what it has already said this session.
+type SearchSignals = { intent: 'browsing' | 'specific'; matchCount: number; hasPairing: boolean; hasNewLowStock: boolean }
+type SearchRule = { when: (s: SearchSignals) => boolean; attach: Play }
+
+// Rows keep the order of the table in docs/TRIGGERS.md.
+const SEARCH_RULES: SearchRule[] = [
+  {
+    when: (s) => s.intent === 'browsing' && s.matchCount >= 2,
+    attach: { play: 'two_picks', hint: 'Offer the top two, one line each, then ask which fits.' },
+  },
+  {
+    when: (s) => s.matchCount === 0,
+    attach: { play: 'ask_one_question', hint: 'Say nothing matched, then ask one question about what they will be doing.' },
+  },
+  {
+    when: (s) => s.hasPairing,
+    attach: {
+      play: 'pairs_well',
+      hint: 'Answer their question about the product first. Then add one light sentence naming the `pairing` product and why it goes with theirs. Say it once and do not push.',
+      sell: true,
+    },
+  },
+  {
+    when: (s) => s.hasNewLowStock,
+    attach: { play: 'low_stock', hint: 'Mention once that it is nearly gone, with the count. No pressure.', sell: true },
+  },
+]
+
+/** The plays for one product search, in the order of the table in docs/TRIGGERS.md. */
+export function searchPlays(signals: SearchSignals): Play[] {
+  return SEARCH_RULES.filter((rule) => rule.when(signals)).map((rule) => rule.attach) // SearchSignals → Play[]
+}
