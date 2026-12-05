@@ -106,18 +106,20 @@ them, so type errors only surface through `tsc --noEmit`, not the test target.
 
 ## 15. Three tone layers under one fixed voice
 
-2026-11-27. The persona is constant. A register (customer mood, picked by the model), a play
+2026-11-27. The persona is constant. A mood (how the customer feels, picked by the model), a play
 (the task, picked by code), and a flavour (product tags, picked by code) adjust it, and the
-register wins. Task tone is written into each play's hint, and `trail_buddy` is the default
-register because the brief asks for enthusiasm. The agent is named Scout. Tradeoff: three
+mood wins. Task tone is written into each play's hint, and `trail_buddy` is the default
+mood because the brief asks for enthusiasm. The agent is named Scout. Tradeoff: three
 small tables to keep in step instead of one prompt paragraph.
 
-## 16. The model returns `{ register, reply }`
+## 16. The model returns `{ mood, reply }`
 
-2026-11-27. The final message is JSON with `register` limited to `trail_buddy`,
+2026-11-27. The final message is JSON with `mood` limited to `trail_buddy`,
 `patient_guide`, and `calm_direct`, so traces and simulations can assert tone. Code checks
-the reply against the register and retries once. Tradeoff: code learns the mood after plays
-are attached, so it catches a bad reply instead of withholding the play. Live probe pending.
+the reply against the mood and retries once. Tradeoff: code learns the mood after plays
+are attached, so it catches a bad reply instead of withholding the play. The live probe
+confirmed it on 2026-12-05; the exact shapes are in PRD section 5. The field was called
+`register` in drafts and renamed to `mood`, a plainer word for the same thing.
 
 ## 17. `calm_direct` turns the brand down, not off
 
@@ -224,3 +226,23 @@ only purchase history Scout has. Tradeoff: some pairings rest on one generic sha
 `node` to `node16`, because the type-aware linter (tsgolint) rejects the old setting and
 does not find Jest's globals on its own. Only `tsc`, the linter, and the editor read this
 file; `tsx` and Jest do not type-check, so the run and test targets behave as in the template.
+
+## 31. A tool call always wins over reply text
+
+2026-12-05. A turn is one customer message and everything until Scout prints one reply.
+When a model response carries a tool call, the loop runs the tool and prints none of that
+response's text, so a turn cannot end on "Let me check" before the lookup runs. That
+waiting text is dropped because the model writes it only some of the time and before the
+tool runs, so it would be inconsistent and can promise what the tool then refuses. Showing
+it would also need its own reply checks, where a failure costs another model call while
+the customer waits, and one Scout message per turn keeps simulations simple. The status
+line in entry 32 covers the wait. Response shapes are in PRD section 5.
+
+## 32. The customer is never left wondering: no silent waits, no silent failures
+
+2026-12-05. While a turn runs, code shows one dim status line. It reads `thinking...` while
+the customer waits on the model, and each tool's own phrase while that tool runs, such as
+`checking your order...` for `lookup_order`. Every failure path ends in a plain sentence
+the customer can read: the fixed snag line, the tool-unavailable reply, or the missing-key
+message. Code writes the status line, not the model, so it cannot promise anything. A
+customer who can see what is happening, including when it goes wrong, trusts the agent more.

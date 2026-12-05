@@ -1,16 +1,16 @@
-# Tone: register and flavour prompts
+# Tone: mood and flavour prompts
 
 Status: draft for audit, 2026-11-28. None of this text has been run against the model.
 
 The brand voice is fixed in [SYSTEM_PROMPT.md](SYSTEM_PROMPT.md). These prompts adjust it:
-a register for how the customer feels, and a flavour for what the product is. The tone for
+a mood for how the customer feels, and a flavour for what the product is. The tone for
 each task lives in the play hints in [TRIGGERS.md](TRIGGERS.md).
 
 Lines inside the code blocks are not wrapped, because they are sent to the model as written.
 
-## 1. Register prompts
+## 1. Mood prompts
 
-A register is how loud the brand voice is for this customer right now. The model picks one
+A mood is how loud the brand voice is for this customer right now. The model picks one
 per turn and reports it.
 
 ```text

@@ -44,7 +44,8 @@ need a working key for their live checks.
 
 **Goal:** one way to define a tool, so adding a feature is adding a file.
 
-- A tool is `{ name, description, schema, run }`. `schema` is a strict zod object.
+- A tool is `{ name, description, status, schema, run }`. `schema` is a strict zod object.
+  `status` is the short phrase the customer sees while the tool runs.
 - `z.toJSONSchema()` produces the schema sent to OpenAI, with `strict: true`.
 - A dispatcher parses arguments with zod, then calls `run`, which returns
   `{ facts, plays }`.
@@ -52,7 +53,14 @@ need a working key for their live checks.
 - A strike is only an argument the schema does not define. A second strike for the same
   tool in one turn removes that tool until the next customer message.
 - Any other bad argument is returned to the model without a strike.
+- A call to an unknown tool, or arguments that are not JSON, get an error message and
+  never throw.
 - A business refusal, such as "outside the window", is a normal result and not a strike.
+
+**Files:** `src/tool.ts`, `src/tool.spec.ts`, `docs/SYSTEM_PROMPT.md` (one new message).
+
+**Blast radius:** none yet. Tickets 3, 4, and 5 define their tools with `defineTool`, and
+ticket 6's loop calls `newTurn`, `dispatch`, and `toOpenAITool`.
 
 **Done when:** specs show an unknown prop is rejected, a second one removes the tool, the
 strike count resets on the next turn, and neither a refusal nor a wrong-typed value counts.
@@ -135,10 +143,12 @@ time and a date in standard time, and two sessions get different codes.
 **Goal:** the hand-written loop that turns one customer message into one reply.
 
 - First step: run the probe with a working key. It must show a strict tool call and a
-  `{ register, reply }` reply in the same request on `gpt-4.1-mini`.
+  `{ mood, reply }` reply in the same request on `gpt-4.1-mini`.
 - Keep history in our own array and resend it on each call.
 - Call Chat Completions with the tools, `parallel_tool_calls: false`, and the reply schema.
 - Run tool calls through the dispatcher and append results, until the model replies.
+- A tool call always wins: when a response carries a tool call, ignore any reply text in
+  it. Only a response with no tool call is the reply (ADR entry 31).
 - Stop after eight model calls in one turn and send the fixed line. The cap is one named
   constant. It counts model calls inside one turn, never turns in a conversation.
 - A capped turn keeps the customer's message in history and drops its unfinished tool
@@ -147,28 +157,29 @@ time and a date in standard time, and two sessions get different codes.
 - The model client is passed in, so specs use a fake.
 
 **Done when:** the probe passes live, and offline specs with a fake model cover a tool
-call then a reply, the step cap, a refusal, and cut-off output.
+call then a reply, a response that carries both a tool call and reply text, the step
+cap, a refusal, and cut-off output.
 
-**If the probe fails:** drop the reply schema and have the model report the register
+**If the probe fails:** drop the reply schema and have the model report the mood
 through a tool argument. Update ADR entry 16.
 
 ## 7. Prompts and reply schema
 
 **Goal:** the text in SYSTEM_PROMPT.md and TONE.md, assembled in one file.
 
-- The system prompt, built from the persona and the register table.
-- The reply schema `{ register, reply }` as a zod object, used for the request and for
+- The system prompt, built from the persona and the mood table.
+- The reply schema `{ mood, reply }` as a zod object, used for the request and for
   parsing.
-- Registers and flavours as plain objects, so a spec can check them against the docs.
+- Moods and flavours as plain objects, so a spec can check them against the docs.
 
-**Done when:** a spec confirms every register name in the schema has a prompt, and a live
+**Done when:** a spec confirms every mood name in the schema has a prompt, and a live
 check shows an angry message with no tool call still returns `calm_direct`.
 
 ## 8. Reply checks
 
 **Goal:** code catches a reply that breaks a rule before the customer sees it.
 
-- Any register: no `$` amount; any discount code or URL must appear in a tool result from
+- Any mood: no `$` amount; any discount code or URL must appear in a tool result from
   this session.
 - `calm_direct`: no exclamation mark, no emoji, and no catalog product that is not on the
   customer's order.
@@ -181,10 +192,12 @@ check shows an angry message with no tool call still returns `calm_direct`.
 **Goal:** the thing the reviewer runs.
 
 - `readline` loop with a greeting, `quit` to exit, and a clean exit on Ctrl+D.
-- While a turn runs, show one dim italic status line above the prompt, such as
-  `thinking...` or `checking your order...`, and erase it when the reply prints. It is
-  written by code, never by the model, and is skipped when output is not a terminal.
-- `--trace` prints each tool call, its plays, the register, and any failed check, to
+- While a turn runs, show one dim italic status line above the prompt, and erase it when
+  the reply prints. It reads `thinking...` during a model call. During a tool call it
+  reads that tool's own `status` phrase, such as `checking your order...`, so the text
+  says what that tool does. It is written by code, never by the model, and is skipped
+  when output is not a terminal (ADR entry 32).
+- `--trace` prints each tool call, its plays, the mood, and any failed check, to
   stderr.
 - A missing or rejected API key prints one clear line and exits, with no stack trace.
 
@@ -196,7 +209,7 @@ clear message.
 **Goal:** proof that the conversation design holds, and a submission that runs.
 
 - `npm run sim` plays six to eight scripted conversations against the live model and
-  asserts per turn: the register, the plays, and that the reply checks pass.
+  asserts per turn: the mood, the plays, and that the reply checks pass.
 - Cases: happy order lookup, wrong details, a second customer's order in one session,
   `error` order, angry customer, unsure shopper,
   promo inside and outside the window, promo never mentioned unprompted, an unknown SKU.

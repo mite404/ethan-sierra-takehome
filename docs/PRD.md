@@ -7,7 +7,7 @@ Related documents:
 - [ADR.md](../ADR.md): why each design decision was made.
 - [TICKETS.md](TICKETS.md): the work, split into eleven tickets.
 - [SYSTEM_PROMPT.md](SYSTEM_PROMPT.md): the system prompt and tool text.
-- [TONE.md](TONE.md): the register and flavour prompts.
+- [TONE.md](TONE.md): the mood and flavour prompts.
 - [TRIGGERS.md](TRIGGERS.md): the rules that attach plays to tool results.
 
 ## 1. What this is
@@ -66,18 +66,18 @@ communication.
 
 ## 4. Conversation design
 
-One fixed voice, adjusted by three layers. The register wins over the other two.
+One fixed voice, adjusted by three layers. The mood wins over the other two.
 
 | Layer | Answers | Picked by | Defined in |
 | --- | --- | --- | --- |
 | Brand voice | Who is speaking | Fixed | SYSTEM_PROMPT.md |
-| Register | How the customer feels | The model | TONE.md |
+| Mood | How the customer feels | The model | TONE.md |
 | Play | What Scout is doing | Code | TRIGGERS.md |
 | Flavour | What the product is | Code | TONE.md |
 
 - **Brand voice:** a witty outdoor-gear copywriter. Warm, quick, frequent outdoors
   references, mountain emojis, phrases like "Onward into the unknown!".
-- **Registers:** `trail_buddy`, `patient_guide`, `calm_direct`.
+- **Moods:** `trail_buddy`, `patient_guide`, `calm_direct`.
 - **Empathy rule:** an upset customer, or an order in `error`, gets no jokes, no emojis,
   and no selling.
 
@@ -103,17 +103,48 @@ model call (system prompt + our own message array + 3 tools)
    |        zod validates arguments  -> error goes back; 2nd error removes the tool
    |        tool runs its own rules  -> returns { facts, plays }
    v
-model returns { register, reply }
+model returns { mood, reply }
    |
    v
 reply checks in code (no "$", codes and links must come from tools, calm_direct rules)
    |  fail -> one retry with the reason -> still fails -> fixed plain line
    v
-print reply          (--trace also prints tool calls, plays, and the register)
+print reply          (--trace also prints tool calls, plays, and the mood)
 ```
 
 - Orchestration is deterministic: code owns validation, business rules, plays, and checks.
-- Execution is not: the model picks tools, picks the register, and writes the words.
+- Execution is not: the model picks tools, picks the mood, and writes the words.
+
+### What one model call returns
+
+The loop reads four fields of `choices[0]` in OpenAI's Chat Completions response. The
+shapes below were seen in the live probe on `gpt-4.1-mini`.
+
+```ts
+choices[0].finish_reason        // "tool_calls" | "stop" | "length"
+choices[0].message.tool_calls   // absent, or an array holding exactly one call
+choices[0].message.content      // a JSON string that parses to Reply
+choices[0].message.refusal      // null, or a string when the model refuses
+
+type ToolCall = {
+  id: string                                // sent back with the tool's result
+  type: "function"
+  function: { name: string; arguments: string }  // arguments is a JSON string
+}
+
+type Reply = {
+  mood: "trail_buddy" | "patient_guide" | "calm_direct"  // one string, not a list
+  reply: string                                              // the text the customer sees
+}
+```
+
+- `mood` and `reply` are both plain strings. Neither is an object or an array.
+- `tool_calls` holds one call at most, because we send `parallel_tool_calls: false`.
+- `content` and `function.arguments` arrive as strings, so code parses each with
+  `JSON.parse` and then zod before using it.
+- When `tool_calls` is present, `content` is ignored (ADR entry 31).
+- `refusal` set, `finish_reason` of `length`, or `content` that fails the zod parse all
+  take the retry-then-fixed-line path (ADR entry 20).
 
 ## 6. Constraints
 
@@ -139,7 +170,7 @@ src/tools/lookupOrder.ts
 src/tools/searchProducts.ts
 src/tools/earlyRisers.ts
 src/plays.ts              trigger rules and flavours
-src/prompts.ts            system prompt, registers, reply schema
+src/prompts.ts            system prompt, moods, reply schema
 src/checks.ts             reply checks
 src/sim.ts                scripted conversations against the live model
 src/*.spec.ts             Jest specs, offline
@@ -153,7 +184,7 @@ it.
 
 - **Jest, offline, no key:** tools, trigger rules, validation and strikes, reply checks,
   and the loop with a fake model.
-- **Simulations, live, need the key:** scripted conversations that assert the register,
+- **Simulations, live, need the key:** scripted conversations that assert the mood,
   the plays, and the reply checks per turn. Run with `npm run sim`.
 - **Types:** `npx tsc --noEmit`, because Jest here does not check types.
 
@@ -164,7 +195,7 @@ it.
 - A web UI, streaming output, and voice.
 - Memory across sessions. Each run of the CLI starts fresh.
 - History trimming. CLI sessions are short; add it if a session nears the context limit.
-- Holding a register across turns. Add it if simulations show jarring swings.
+- Holding a mood across turns. Add it if simulations show jarring swings.
 - A separate emotion classifier call.
 
 ## 10. Done means
@@ -179,7 +210,7 @@ it.
 | Item | State | Plan |
 | --- | --- | --- |
 | Sierra's API key | Expired as of 2026-11-28 | Ask Sierra for a new key |
-| Tools plus a JSON-schema reply in one request | Supported per docs, never run | Probe first in ticket 6. Fallback: report the register through a tool |
-| `z.toJSONSchema()` output accepted by OpenAI strict mode | Unverified | Probe in ticket 2 offline, ticket 6 live |
+| Tools plus a JSON-schema reply in one request | Confirmed by the live probe, 2026-12-05 | None needed |
+| `z.toJSONSchema()` output accepted by OpenAI strict mode | Confirmed by a live call, 2026-12-05 | None needed |
 | `gpt-4.1-mini` following a layered prompt | Unknown | Keep the prompt short; simulations decide |
 | Time: the brief says 2-3 hours | Design alone has taken a while | Cut tickets 9 extras and 10 extras first |

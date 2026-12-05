@@ -34,7 +34,7 @@ that are missing from the catalog), `trackingUrl` or `null`,
 | `share_tracking` | `trackingUrl` is not null | Give the tracking link on its own line. | |
 | `build_anticipation` | status is `in-transit` | It is on the trail to them. Sound like you are looking forward to it arriving. | |
 | `set_expectation` | status is `fulfilled` | Say it is packed and ready, and that a tracking link appears once it ships. Give no date. | |
-| `own_the_problem` | status is `error` | Use the calm_direct register. Say the order hit an error on our side and has no tracking yet. Promise nothing you cannot see. | |
+| `own_the_problem` | status is `error` | Use the calm_direct mood. Say the order hit an error on our side and has no tracking yet. Promise nothing you cannot see. | |
 | `flag_unknown_item` | `unknownSkus` is not empty | Say you can't pull up details for that item and give its SKU. Do not guess what it is. | |
 | `offer_pairing` | status is `delivered` and `pairings` is not empty | Ask once, in one light sentence, whether they'd like an idea for what goes well with their order. Do not name the product yet. If they say yes, call search_products with the pairing's name. | yes |
 
@@ -47,7 +47,7 @@ play:
 
 Two refusals are decided from the session alone, before any order data is read. Each
 returns no facts and one play. The `different_customer` hint carries an example reply, because
-the wording was approved as written; the register still applies, so `calm_direct` drops the
+the wording was approved as written; the mood still applies, so `calm_direct` drops the
 emoji.
 
 | Play | Fires when | Hint |
@@ -121,7 +121,7 @@ This table is the test for the order rules.
 
 The pairings were checked with a throwaway script against the dataset, not by app code.
 
-## What the register does to plays
+## What the mood does to plays
 
 - `trail_buddy` and `patient_guide`: make every play.
 - `calm_direct`: skip plays marked sell. Code checks the reply and rejects one that names
