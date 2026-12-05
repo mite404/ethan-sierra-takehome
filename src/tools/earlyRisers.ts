@@ -1,0 +1,76 @@
+import { randomInt } from 'node:crypto'
+import { z } from 'zod'
+import { EARLY_RISERS_PLAYS } from '../plays'
+import { defineTool } from '../tool'
+
+// The whole promotion. The window is start hour inclusive, end hour exclusive, in `timeZone`.
+const PROMO = { codeWord: 'RISER', percentOff: 10, timeZone: 'America/Los_Angeles', startHour: 8, endHour: 10 }
+type Promo = typeof PROMO
+
+// ponytail: the label says AM, so it is right only while both hours are before noon.
+const WINDOW_LABEL = `${PROMO.startHour}:00 to ${PROMO.endHour}:00 AM Pacific Time`
+
+// Leaves out I, O, 0, and 1, which are easy to misread when typed at checkout.
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const CODE_SUFFIX_LENGTH = 4
+
+// Date → the hour (0 to 23) and minute on a wall clock in the promotion's time zone
+function wallClock(promo: Promo, now: Date) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: promo.timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).formatToParts(now)
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value) // '08' → 8
+  return { hour: part('hour'), minute: part('minute') }
+}
+
+// Pure: the same promo and instant always give the same answer. Nothing else decides the window.
+function isOpen(promo: Promo, now: Date): boolean {
+  const { hour } = wallClock(promo, now) // Date → hour in Pacific
+  return hour >= promo.startHour && hour < promo.endHour
+}
+
+// Date → '7:59 AM', built by hand so the spacing does not depend on the Node version
+function clockLabel(promo: Promo, now: Date): string {
+  const { hour, minute } = wallClock(promo, now)
+  return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`
+}
+
+// → 'RISER10-K7QM'
+// ponytail: random, so two sessions can draw the same code (1 in about a million). A real
+// promotion would have the checkout system issue and record each code.
+function newCode(promo: Promo): string {
+  const suffix = Array.from({ length: CODE_SUFFIX_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('')
+  return `${promo.codeWord}${promo.percentOff}-${suffix}`
+}
+
+// SCOUT_NOW, when set, stops the clock at that instant for a demo. Otherwise the real clock.
+function defaultClock(): () => Date {
+  const fixed = process.env.SCOUT_NOW
+  if (fixed === undefined) return () => new Date()
+  const instant = new Date(fixed) // string → Date
+  if (Number.isNaN(instant.getTime())) throw new Error(`SCOUT_NOW is not a date: "${fixed}". Use a form like 2026-07-15T15:30:00Z.`)
+  return () => instant
+}
+
+/**
+ * Makes the `issue_early_risers_code` tool for one session. Call it once per session: the
+ * tool holds the code that session was issued, so asking again returns the same one.
+ * @param now The clock. Tests pass a stopped one; left out, it is `SCOUT_NOW` or the real clock.
+ * @throws If no clock is passed and `SCOUT_NOW` is set to something that is not a date.
+ */
+export function createEarlyRisers(now: () => Date = defaultClock()) {
+  let issued: string | null = null // this session's code, kept after the window closes
+
+  return defineTool({
+    name: 'issue_early_risers_code',
+    description:
+      "Issues the customer's 10% Early Risers discount code. It works only from 8:00 to 10:00 AM Pacific Time; outside those hours it returns the hours and no code. Call it only after the customer asks for the Early Risers Promotion or its discount. Takes no arguments.",
+    status: 'checking the clock...',
+    schema: z.strictObject({}),
+    run: () => {
+      const instant = now() // one reading, so the window check and the label agree
+      if (issued === null && isOpen(PROMO, instant)) issued = newCode(PROMO)
+
+      const facts = { code: issued, percentOff: PROMO.percentOff, window: WINDOW_LABEL, nowPacific: clockLabel(PROMO, instant) }
+      return { facts, plays: [issued === null ? EARLY_RISERS_PLAYS.invite_back : EARLY_RISERS_PLAYS.celebrate_code] }
+    },
+  })
+}

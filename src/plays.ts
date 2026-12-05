@@ -72,6 +72,18 @@ export const REFUSAL_PLAYS = {
   },
 } satisfies Record<string, Play>
 
+/** The two plays the Early Risers tool can return: a code was issued, or the window is closed. */
+export const EARLY_RISERS_PLAYS = {
+  celebrate_code: {
+    play: 'celebrate_code',
+    hint: 'Give the code on its own line and say it is 10% off. Full enthusiasm: this is the summit moment.',
+  },
+  invite_back: {
+    play: 'invite_back',
+    hint: 'Say the promotion runs 8:00 to 10:00 AM Pacific Time and give the current Pacific time. Invite them back. Give no code.',
+  },
+} satisfies Record<string, Play>
+
 /** The plays for one verified order, in the order of the table in docs/TRIGGERS.md. */
 export function orderPlays(facts: OrderFacts): Play[] {
   return ORDER_RULES.filter((rule) => rule.when(facts)).map((rule) => rule.attach) // OrderFacts → Play[]
