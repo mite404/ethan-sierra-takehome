@@ -1,0 +1,194 @@
+import { newTurn } from '../tool'
+import { createLookupOrder } from './lookupOrder'
+
+// Expected values come from Sierra's PDF and the table in docs/TRIGGERS.md
+// ("Expected plays for every order in the dataset"), not from the code under test.
+
+type LookupTool = ReturnType<typeof createLookupOrder>
+
+// Calls the tool the way the agent loop will: through dispatch, with JSON arguments.
+function lookup(tool: LookupTool, email: string, orderNumber: string) {
+  const text = newTurn([tool]).dispatch('lookup_order', JSON.stringify({ email, orderNumber }))
+  const result: { facts: Record<string, unknown> | null; plays: { play: string; hint: string; sell?: true }[] } = JSON.parse(text)
+  return { text, facts: result.facts, plays: result.plays, playNames: result.plays.map((p) => p.play) }
+}
+
+const JOHN = 'john.doe@example.com' // owns #W001, delivered
+const JANE = 'jane.smith@example.com' // owns #W002, in-transit
+
+const BACKPACK = { sku: 'SOBP001', name: "Bhavish's Backcountry Blaze Backpack" }
+const SKIS = { sku: 'SOTN002', name: "Crain's Summit Pro X Skis" }
+const HAIRBRUSH = { sku: 'SOBT003', name: "Nat's Infinity Pro Hairbrush" }
+const ENERGY_DRINK = { sku: 'SOWB004', name: "Beth's Caffeinated Energy Drink" }
+const JETPACK = { sku: 'SOSB006', name: "Ishmeet's Jetpack" }
+const CLOAK = { sku: 'SOSV007', name: "Nishita's Invisibility Cloak" }
+const PROTEIN_BARS = { sku: 'SOSV008', name: "Zack's Bulk Up Protein Bars" }
+
+describe('a verified order', () => {
+  it('returns the status, items, tracking link, and pairings, and nothing else about the customer', () => {
+    const { facts } = lookup(createLookupOrder(), JOHN, '#W001')
+
+    expect(facts).toEqual({
+      status: 'delivered',
+      items: [BACKPACK, ENERGY_DRINK],
+      unknownSkus: [],
+      trackingUrl: 'https://tools.usps.com/go/TrackConfirmAction?tLabels=TRK123456789',
+      pairings: [PROTEIN_BARS, SKIS],
+    })
+  })
+
+  it.each([
+    ['  John.Doe@Example.COM ', '#W001'],
+    [JOHN, 'W001'],
+    [JOHN, 'w001'],
+    [JOHN, ' #w001 '],
+  ])('matches however the customer typed it: %j, %j', (email, orderNumber) => {
+    expect(lookup(createLookupOrder(), email, orderNumber).facts).toMatchObject({ status: 'delivered' })
+  })
+
+  it('gives no tracking link when the order has no tracking number', () => {
+    const { facts } = lookup(createLookupOrder(), 'alice.johnson@example.com', '#W003')
+
+    expect(facts).toMatchObject({ status: 'fulfilled', items: [HAIRBRUSH], trackingUrl: null })
+  })
+
+  it('names a SKU that is missing from the catalog and never guesses the product', () => {
+    const { facts } = lookup(createLookupOrder(), 'bob.brown@example.com', '#W004')
+
+    // SOCH010 is one prefix away from the Lampshade, SOSV010. It must not match.
+    expect(facts).toMatchObject({ status: 'error', items: [CLOAK], unknownSkus: ['SOCH010'] })
+  })
+
+  it('offers pairings for a delivered order', () => {
+    expect(lookup(createLookupOrder(), 'george.hill@example.com', '#W009').facts).toMatchObject({
+      status: 'delivered',
+      pairings: [JETPACK, BACKPACK],
+    })
+  })
+
+  // Each order holds known items that would pair, so only the status keeps pairings empty.
+  it.each([
+    ['in-transit', JANE, '#W002'],
+    ['fulfilled', 'ethan.harris@example.com', '#W007'],
+    ['error', 'fiona.clark@example.com', '#W008'],
+  ])('never offers a pairing before the order has arrived: %s', (status, email, orderNumber) => {
+    const { facts, playNames } = lookup(createLookupOrder(), email, orderNumber)
+
+    expect(facts).toMatchObject({ status, pairings: [] })
+    expect(playNames).not.toContain('offer_pairing')
+  })
+
+  it('marks the pairing offer as a selling play, so the calm_direct mood can skip it', () => {
+    const { plays } = lookup(createLookupOrder(), JOHN, '#W001')
+
+    expect(plays.find((p) => p.play === 'offer_pairing')).toMatchObject({ sell: true })
+    expect(plays.find((p) => p.play === 'share_tracking')).not.toHaveProperty('sell')
+  })
+})
+
+describe('plays for every order in the dataset', () => {
+  it.each([
+    ['#W001', JOHN, ['share_tracking', 'offer_pairing']],
+    ['#W002', JANE, ['share_tracking', 'build_anticipation']],
+    ['#W003', 'alice.johnson@example.com', ['set_expectation']],
+    ['#W004', 'bob.brown@example.com', ['own_the_problem', 'flag_unknown_item']],
+    ['#W005', 'charlie.davis@example.com', ['share_tracking', 'flag_unknown_item']],
+    ['#W006', 'diana.evans@example.com', ['share_tracking', 'build_anticipation', 'flag_unknown_item']],
+    ['#W007', 'ethan.harris@example.com', ['set_expectation']],
+    ['#W008', 'fiona.clark@example.com', ['own_the_problem']],
+    ['#W009', 'george.hill@example.com', ['share_tracking', 'flag_unknown_item', 'offer_pairing']],
+    ['#W010', 'hannah.lewis@example.com', ['share_tracking', 'build_anticipation']],
+  ])('%s', (orderNumber, email, expectedPlays) => {
+    const { playNames, plays } = lookup(createLookupOrder(), email, orderNumber)
+
+    expect(playNames).toEqual(expectedPlays)
+    expect(plays.every((p) => p.hint.length > 0)).toBe(true)
+  })
+})
+
+describe('details that do not match one order', () => {
+  it('refuses identically whether the email, the order number, or both were wrong', () => {
+    const wrongEmail = lookup(createLookupOrder(), 'nobody@example.com', '#W001')
+    const wrongNumber = lookup(createLookupOrder(), JOHN, '#W999')
+    const bothWrong = lookup(createLookupOrder(), 'nobody@example.com', '#W999')
+
+    expect(wrongEmail.facts).toBeNull()
+    expect(wrongEmail.playNames).toEqual(['recheck_details'])
+    expect(wrongNumber.text).toBe(wrongEmail.text)
+    expect(bothWrong.text).toBe(wrongEmail.text)
+  })
+
+  it("refuses a real email paired with another customer's real order number", () => {
+    const { facts, playNames } = lookup(createLookupOrder(), JOHN, '#W002')
+
+    expect(facts).toBeNull()
+    expect(playNames).toEqual(['recheck_details'])
+  })
+})
+
+describe('one customer per session', () => {
+  it("returns nothing about another customer's order once the session is verified", () => {
+    const tool = createLookupOrder()
+    lookup(tool, JOHN, '#W001')
+
+    const other = lookup(tool, JANE, '#W002') // a valid pair, for a different customer
+
+    expect(other.facts).toBeNull()
+    expect(other.playNames).toEqual(['different_customer'])
+    expect(other.text).not.toContain('in-transit')
+    expect(other.text).not.toContain('TRK987654321')
+  })
+
+  it('still serves the verified customer, however they type their email', () => {
+    const tool = createLookupOrder()
+    lookup(tool, JOHN, '#W001')
+
+    expect(lookup(tool, ' JOHN.DOE@example.com', 'w001').facts).toMatchObject({ status: 'delivered' })
+  })
+
+  it('does not bind the session on a refused lookup', () => {
+    const tool = createLookupOrder()
+    lookup(tool, JOHN, '#W999') // refused, so nobody is verified yet
+
+    expect(lookup(tool, JANE, '#W002').facts).toMatchObject({ status: 'in-transit' })
+  })
+
+  it('keeps sessions apart: a new session can verify a different customer', () => {
+    lookup(createLookupOrder(), JOHN, '#W001')
+
+    expect(lookup(createLookupOrder(), JANE, '#W002').facts).toMatchObject({ status: 'in-transit' })
+  })
+})
+
+describe('too many refused lookups', () => {
+  it('still answers a valid lookup after two refusals', () => {
+    const tool = createLookupOrder()
+    lookup(tool, JOHN, '#W999')
+    lookup(tool, JOHN, '#W998')
+
+    expect(lookup(tool, JOHN, '#W001').facts).toMatchObject({ status: 'delivered' })
+  })
+
+  it('refuses every lookup after three refusals, even a valid one', () => {
+    const tool = createLookupOrder()
+    expect(lookup(tool, JOHN, '#W999').playNames).toEqual(['recheck_details'])
+    expect(lookup(tool, JOHN, '#W998').playNames).toEqual(['recheck_details'])
+    expect(lookup(tool, JOHN, '#W997').playNames).toEqual(['recheck_details'])
+
+    const fourth = lookup(tool, JOHN, '#W001')
+
+    expect(fourth.facts).toBeNull()
+    expect(fourth.playNames).toEqual(['too_many_attempts'])
+    expect(fourth.text).not.toContain('TRK123456789')
+  })
+
+  it("counts attempts at another customer's order toward the three", () => {
+    const tool = createLookupOrder()
+    lookup(tool, JOHN, '#W001') // verified as John
+    expect(lookup(tool, JANE, '#W002').playNames).toEqual(['different_customer'])
+    expect(lookup(tool, 'alice.johnson@example.com', '#W003').playNames).toEqual(['different_customer'])
+    expect(lookup(tool, 'bob.brown@example.com', '#W004').playNames).toEqual(['different_customer'])
+
+    expect(lookup(tool, JOHN, '#W001').playNames).toEqual(['too_many_attempts'])
+  })
+})

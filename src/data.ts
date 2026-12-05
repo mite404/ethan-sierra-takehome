@@ -21,9 +21,8 @@ const ProductSchema = z.strictObject({
   Tags: z.array(z.string()),
 })
 
-// Exported when the first tool needs them (tickets 3 and 4).
-type Order = z.infer<typeof OrderSchema>
-type Product = z.infer<typeof ProductSchema>
+export type Order = z.infer<typeof OrderSchema>
+export type Product = z.infer<typeof ProductSchema>
 
 // (schema, unknown, file name) → T, or throws an Error that names the file and the field
 function parse<T>(schema: z.ZodType<T>, raw: unknown, file: string): T {

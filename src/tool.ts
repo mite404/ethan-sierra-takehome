@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 // One conversational move code attaches to a tool result (docs/TRIGGERS.md).
-type Play = { play: string; hint: string; sell?: true }
+export type Play = { play: string; hint: string; sell?: true }
 
 // What every tool returns: facts the model may state, and the plays to make with them.
 type ToolResult = { facts: unknown; plays: Play[] }

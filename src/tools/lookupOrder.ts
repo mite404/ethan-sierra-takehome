@@ -1,0 +1,80 @@
+import { z } from 'zod'
+import { CATALOG, ORDERS, type Order, type Product } from '../data'
+import { orderPlays, pairingsFor, REFUSAL_PLAYS } from '../plays'
+import { defineTool } from '../tool'
+
+const MAX_REFUSALS = 3
+const MAX_PAIRINGS = 2
+const TRACKING_URL = 'https://tools.usps.com/go/TrackConfirmAction?tLabels='
+
+// ' John.Doe@Example.COM ' → 'john.doe@example.com'
+const normalizeEmail = (email: string) => email.trim().toLowerCase()
+
+// 'w001', 'W001', ' #w001 ' → '#W001'
+const normalizeOrderNumber = (orderNumber: string) => `#${orderNumber.trim().replace(/^#/, '').toUpperCase()}`
+
+// Product → the only two fields an order result carries about a product (ADR 33)
+const toRef = (product: Product) => ({ sku: product.SKU, name: product.ProductName })
+
+// A refusal carries no facts, so the model holds nothing about any order (ADR 25).
+const refuse = (play: keyof typeof REFUSAL_PLAYS) => ({ facts: null, plays: [REFUSAL_PLAYS[play]] })
+
+// Order → what the model may say about it
+function orderFacts(order: Order) {
+  // A SKU is known only when it equals a catalog SKU character for character.
+  const known = order.ProductsOrdered.flatMap((sku) => CATALOG.find((p) => p.SKU === sku) ?? []) // SKU[] → Product[]
+  const unknownSkus = order.ProductsOrdered.filter((sku) => !CATALOG.some((p) => p.SKU === sku))
+  // Pairings stay empty until the order is delivered, so there is nothing to sell early.
+  const pairings = order.Status === 'delivered' ? pairingsFor(known, MAX_PAIRINGS) : []
+
+  return {
+    status: order.Status,
+    items: known.map(toRef),
+    unknownSkus,
+    trackingUrl: order.TrackingNumber === null ? null : TRACKING_URL + order.TrackingNumber,
+    pairings: pairings.map(toRef),
+  }
+}
+
+/**
+ * Makes the `lookup_order` tool for one session. Call it once per session: the tool holds
+ * that session's verified email and refusal count, which the model can neither read nor set.
+ */
+export function createLookupOrder() {
+  let verifiedEmail: string | null = null // set by the first successful lookup
+  // ponytail: in-memory counter, resets when the CLI restarts. The real control is a rate limit at the order API.
+  let refusals = 0
+
+  return defineTool({
+    name: 'lookup_order',
+    description:
+      "Looks up one order by the customer's email and order number, and returns its status, items, and tracking link. Call it only when the customer has given both. Both must match the same order.",
+    status: 'checking your order...',
+    schema: z.strictObject({
+      email: z.string().describe("The customer's email as they typed it, such as jane@example.com."),
+      orderNumber: z.string().describe('The order number as the customer typed it, such as #W002.'),
+    }),
+    run: (args) => {
+      // Both session checks run before any order data is read.
+      if (refusals >= MAX_REFUSALS) return refuse('too_many_attempts')
+
+      const email = normalizeEmail(args.email)
+      if (verifiedEmail !== null && email !== verifiedEmail) {
+        refusals += 1
+        return refuse('different_customer')
+      }
+
+      // Email and order number must match the same record.
+      const orderNumber = normalizeOrderNumber(args.orderNumber)
+      const order = ORDERS.find((o) => normalizeEmail(o.Email) === email && o.OrderNumber === orderNumber)
+      if (!order) {
+        refusals += 1
+        return refuse('recheck_details')
+      }
+
+      verifiedEmail = email
+      const facts = orderFacts(order) // Order → facts
+      return { facts, plays: orderPlays(facts) } // facts → plays
+    },
+  })
+}
