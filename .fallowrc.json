@@ -1,0 +1,3 @@
+{
+  "ignoreDependencies": ["fallow", "oxlint", "oxlint-tsgolint"]
+}

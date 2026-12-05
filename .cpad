@@ -1,0 +1,12 @@
+{
+  "targets": {
+    "run": {
+      "label": "Main",
+      "command": "npm run main"
+    },
+    "test": {
+      "label": "Tests",
+      "command": "npm run test"
+    }
+  }
+}
