@@ -189,8 +189,8 @@ limit. Tradeoff: the number is derived, not measured; simulations may move it.
 2026-11-28. `lookup_order` returns one order, only when email and order number match the
 same record, and gives an identical refusal whichever detail was wrong. The first success
 binds the session to that email; a different email is refused before any data is read, and
-three refusals end lookups for the session: on the next lookup Scout explains why and the
-app quits. The verified email and the refusal count live
+a session gets three tries: the second refusal warns that one is left, and on the third
+Scout explains why and the app quits. The verified email and the refusal count live
 inside the tool, outside the conversation, so the model can neither read nor set them.
 Every refusal returns `facts: null` and one play, so the model never holds another
 customer's data and no prompt can make it leak any. Tradeoff: this is verification, not

@@ -53,7 +53,20 @@ emoji.
 | Play | Fires when | Hint |
 | --- | --- | --- |
 | `different_customer` | the session is already verified for another email | Say this chat is verified for one customer, and that a different customer's order needs a new chat. Confirm nothing about the other order. Stay close to this example: "I can only look up orders for the customer I've already verified in this chat. For a different order, start a fresh chat and I'll pick up the trail from there. 🏔️" |
-| `too_many_attempts` | three lookups were already refused this session | Say that after three lookups that didn't match, you are closing this chat to keep order details safe. Ask them to start a new one with their confirmation email to hand. |
+| `too_many_attempts` | this is the third refused lookup of the session, or any lookup after it | Say this was the third lookup that didn't match, so you are closing this chat to keep order details safe. Ask them to start a new one with their confirmation email to hand. |
+
+A session gets three tries. The count covers both kinds of refusal, and a successful lookup
+does not reset it.
+
+| Refused lookup | Plays returned | What the customer sees |
+| --- | --- | --- |
+| first | `recheck_details` or `different_customer` | the refusal |
+| second | the same play, then `last_attempt_warning` | the refusal, and a warning that one try is left |
+| third | `too_many_attempts` | why the chat is closing; then the app quits |
+
+| Play | Fires when | Hint |
+| --- | --- | --- |
+| `last_attempt_warning` | this is the second refused lookup of the session | After the refusal, say plainly that they have one try left in this chat: if the next lookup doesn't match either, the chat will close. |
 
 ### How pairings are picked
 

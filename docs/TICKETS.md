@@ -85,9 +85,10 @@ strike count resets on the next turn, and neither a refusal nor a wrong-typed va
 - The first successful lookup binds the session to that email. This check runs before the
   data is read: a later call with a different email returns the `different_customer` play
   and no facts, even when that email and order number are a valid pair.
-- After three refused lookups in a session, the tool returns `too_many_attempts` for the
-  rest of the session. Every refusal counts, including `different_customer`, so
-  probing other customers' orders also ends lookups. Mark the counter with a `ponytail:`
+- A session gets three tries. The second refused lookup adds the `last_attempt_warning`
+  play. The third returns `too_many_attempts` alone, and so does every lookup after it.
+  Every refusal counts, including `different_customer`, so probing other customers'
+  orders also ends lookups. Mark the counter with a `ponytail:`
   comment: it resets when the CLI restarts, and the real control is a rate limit at the
   order API.
 - The result holds one order and nothing else. No tool lists orders by email, and the
