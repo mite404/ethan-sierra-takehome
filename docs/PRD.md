@@ -60,7 +60,8 @@ communication.
 ### 3.4 After a verified order: one pairing offer
 
 - After a `delivered` order is verified, Scout asks once whether the customer wants a
-  pairing idea.
+  pairing idea. It never asks before the order has arrived: selling to someone still
+  waiting on their first box has not earned their trust.
 - Scout names a product only if the customer says yes.
 - Pairings come from shared tags with the items on that order.
 
@@ -173,7 +174,7 @@ src/plays.ts              trigger rules and flavours
 src/prompts.ts            system prompt, moods, reply schema
 src/checks.ts             reply checks
 src/sim.ts                scripted conversations against the live model
-src/*.spec.ts             Jest specs, offline
+src/**/*.test.ts          Jest tests, offline, beside the file they test
 data/                     the two datasets
 ```
 

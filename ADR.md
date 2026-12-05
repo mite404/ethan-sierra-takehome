@@ -100,9 +100,11 @@ less complete, but nothing is invented.
 ## 14. Project layout mirrors CoderPad's template
 
 2026-11-26. CoderPad's run target is `npm run main` (`tsx src/index.ts`) and its test target
-is `npm run test` (Jest via `@swc/jest`, specs as `src/*.spec.ts`), so the repo uses the same
-scripts, entry point, and spec naming. Tradeoff: `@swc/jest` strips types without checking
-them, so type errors only surface through `tsc --noEmit`, not the test target.
+is `npm run test` (Jest via `@swc/jest`), so the repo uses the same scripts and entry point.
+Tests are named `<file>.test.ts` and sit beside the file they test (changed 2026-12-05 from
+the template's `.spec.ts`; Jest's default pattern runs both, so no config changed).
+Tradeoff: `@swc/jest` strips types without checking them, so type errors only surface
+through `tsc --noEmit`, not the test target.
 
 ## 15. Three tone layers under one fixed voice
 
@@ -187,9 +189,13 @@ limit. Tradeoff: the number is derived, not measured; simulations may move it.
 2026-11-28. `lookup_order` returns one order, only when email and order number match the
 same record, and gives an identical refusal whichever detail was wrong. The first success
 binds the session to that email; a different email is refused before any data is read, and
-three refusals end lookups for the session. The model never holds another customer's data,
-so no prompt can make it leak any. Tradeoff: this is verification, not authentication;
-anyone with both details sees that order, and the real fix is a signed-in session.
+three refusals end lookups for the session: on the next lookup Scout explains why and the
+app quits. The verified email and the refusal count live
+inside the tool, outside the conversation, so the model can neither read nor set them.
+Every refusal returns `facts: null` and one play, so the model never holds another
+customer's data and no prompt can make it leak any. Tradeoff: this is verification, not
+authentication; anyone with both details sees that order, and the real fix is a signed-in
+session.
 
 ## 26. Flavour prompts borrow the shape of tested outdoor reviews
 
@@ -246,3 +252,12 @@ the customer waits on the model, and each tool's own phrase while that tool runs
 the customer can read: the fixed snag line, the tool-unavailable reply, or the missing-key
 message. Code writes the status line, not the model, so it cannot promise anything. A
 customer who can see what is happening, including when it goes wrong, trusts the agent more.
+
+## 33. An order result names products; product details stay in `search_products`
+
+2026-12-05. `lookup_order` returns items and pairings as `{ sku, name }` only, and
+`pairings` is empty unless the order is `delivered`: until the customer holds the order,
+Scout has not earned the trust to sell them another. Descriptions, tags, and stock have one home,
+`search_products`, which the model calls when the customer says yes to a pairing.
+The model then never holds a product to sell before the offer is allowed. Tradeoff: a
+pairing the customer accepts costs one more tool call.

@@ -32,7 +32,7 @@ need a working key for their live checks.
 - Load both datasets once and parse them with zod, so a bad file fails at startup.
 
 **Files:** `package.json`, `package-lock.json`, `tsconfig.json`, `jest.config.js`, `.cpad`,
-`.gitignore`, `src/index.ts`, `src/data.ts`, `src/data.spec.ts`.
+`.gitignore`, `src/index.ts`, `src/data.ts`, `src/data.test.ts`.
 
 **Blast radius:** none yet. Every later ticket imports `ORDERS` or `CATALOG` from
 `src/data.ts`.
@@ -57,7 +57,7 @@ need a working key for their live checks.
   never throw.
 - A business refusal, such as "outside the window", is a normal result and not a strike.
 
-**Files:** `src/tool.ts`, `src/tool.spec.ts`, `docs/SYSTEM_PROMPT.md` (one new message).
+**Files:** `src/tool.ts`, `src/tool.test.ts`, `docs/SYSTEM_PROMPT.md` (one new message).
 
 **Blast radius:** none yet. Tickets 3, 4, and 5 define their tools with `defineTool`, and
 ticket 6's loop calls `newTurn`, `dispatch`, and `toOpenAITool`.
@@ -75,17 +75,29 @@ strike count resets on the next turn, and neither a refusal nor a wrong-typed va
 - An ordered SKU is found only when it equals a catalog SKU verbatim: the same string,
   character for character, with no case folding, trimming, or partial matching. Every
   other SKU is reported as missing from the catalog.
-- Compute pairings and attach plays (TRIGGERS.md).
+- Compute pairings and attach plays (TRIGGERS.md). `pairings` is empty unless the order is
+  `delivered`, so the model never holds a product to sell before the offer is allowed.
+- Items and pairings are `{ sku, name }`. A refusal returns `facts: null`.
+- The tool is made by `createLookupOrder()`, once per session, because it holds that
+  session's verified email and refusal count.
 - On no match, return the `recheck_details` play and no facts. The result is identical
   whether the email, the order number, or both were wrong.
 - The first successful lookup binds the session to that email. This check runs before the
   data is read: a later call with a different email returns the `different_customer` play
   and no facts, even when that email and order number are a valid pair.
 - After three refused lookups in a session, the tool returns `too_many_attempts` for the
-  rest of the session. Mark the counter with a `ponytail:` comment: it resets when the CLI
-  restarts, and the real control is a rate limit at the order API.
+  rest of the session. Every refusal counts, including `different_customer`, so
+  probing other customers' orders also ends lookups. Mark the counter with a `ponytail:`
+  comment: it resets when the CLI restarts, and the real control is a rate limit at the
+  order API.
 - The result holds one order and nothing else. No tool lists orders by email, and the
   orders file never enters the prompt.
+
+**Files:** `src/tools/lookupOrder.ts`, `src/tools/lookupOrder.test.ts`, `src/plays.ts`
+(rules and pairing scoring), `src/data.ts` and `src/tool.ts` (export the types now used).
+
+**Blast radius:** `src/tool.ts` and `src/data.ts` change only by exporting types. Ticket 4
+reuses the pairing scoring.
 
 **Done when:** a spec reproduces the "expected plays for every order" table in
 TRIGGERS.md, and specs show: wrong email, wrong order number, and both wrong return
@@ -200,6 +212,8 @@ check shows an angry message with no tool call still returns `calm_direct`.
 - `--trace` prints each tool call, its plays, the mood, and any failed check, to
   stderr.
 - A missing or rejected API key prints one clear line and exits, with no stack trace.
+- When a tool result carries the `too_many_attempts` play, print Scout's reply, which
+  explains what happened, then exit the app (ADR entry 25).
 
 **Done when:** a manual run covers all three features, and a run with no key shows the
 clear message.

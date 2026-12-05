@@ -27,7 +27,7 @@ A hint says what to do and how it should sound. That is where the tone for the t
 
 Facts: `status`, `items` (products found in the catalog), `unknownSkus` (SKUs on the order
 that are missing from the catalog), `trackingUrl` or `null`,
-`pairings` (up to two products).
+`pairings` (up to two products, and empty unless the status is `delivered`).
 
 | Play | Fires when | Hint | Sell |
 | --- | --- | --- | --- |
@@ -53,7 +53,7 @@ emoji.
 | Play | Fires when | Hint |
 | --- | --- | --- |
 | `different_customer` | the session is already verified for another email | Say this chat is verified for one customer, and that a different customer's order needs a new chat. Confirm nothing about the other order. Stay close to this example: "I can only look up orders for the customer I've already verified in this chat. For a different order, start a fresh chat and I'll pick up the trail from there. 🏔️" |
-| `too_many_attempts` | three lookups were already refused this session | Say you can't check more orders in this chat and ask them to start a new one with their confirmation email to hand. |
+| `too_many_attempts` | three lookups were already refused this session | Say that after three lookups that didn't match, you are closing this chat to keep order details safe. Ask them to start a new one with their confirmation email to hand. |
 
 ### How pairings are picked
 
@@ -109,15 +109,15 @@ This table is the test for the order rules.
 | Order | Status | SKUs missing from catalog | Expected plays | Pairings |
 | --- | --- | --- | --- | --- |
 | #W001 | delivered | | share_tracking, offer_pairing | Protein Bars, Skis |
-| #W002 | in-transit | | share_tracking, build_anticipation | |
-| #W003 | fulfilled | | set_expectation | |
-| #W004 | error | SOCH010 | own_the_problem, flag_unknown_item | |
+| #W002 | in-transit | | share_tracking, build_anticipation | none: not delivered yet |
+| #W003 | fulfilled | | set_expectation | none: not shipped |
+| #W004 | error | SOCH010 | own_the_problem, flag_unknown_item | none: order failed |
 | #W005 | delivered | SOBN008 | share_tracking, flag_unknown_item | none: no known items |
-| #W006 | in-transit | SOGK009 | share_tracking, build_anticipation, flag_unknown_item | |
-| #W007 | fulfilled | | set_expectation | |
-| #W008 | error | | own_the_problem | |
+| #W006 | in-transit | SOGK009 | share_tracking, build_anticipation, flag_unknown_item | none: not delivered yet |
+| #W007 | fulfilled | | set_expectation | none: not shipped |
+| #W008 | error | | own_the_problem | none: order failed |
 | #W009 | delivered | SOGK009 | share_tracking, flag_unknown_item, offer_pairing | Jetpack, Backpack |
-| #W010 | in-transit | | share_tracking, build_anticipation | |
+| #W010 | in-transit | | share_tracking, build_anticipation | none: not delivered yet |
 
 The pairings were checked with a throwaway script against the dataset, not by app code.
 
