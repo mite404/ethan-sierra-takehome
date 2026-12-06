@@ -278,4 +278,32 @@ describe('a reply that breaks a rule', () => {
     expect(result.reply).toBe('I need your email and order number first.')
     expect(requests).toHaveLength(2)
   })
+
+  // A message that corrects a bad tool call repeats what the model typed: the tool name or
+  // the argument name. That text did not come from a tool, so it must not vouch for anything.
+  it('rejects a code that only appears because the model called a tool by that name', async () => {
+    const { agent, requests } = setup(
+      callsTool('SAVE20NOW', {}),
+      says('trail_buddy', 'Use code SAVE20NOW at checkout.'),
+      says('trail_buddy', 'I have no code to share right now.'),
+    )
+
+    const result = await agent.turn('any discount codes?')
+
+    expect(result.reply).toBe('I have no code to share right now.')
+    expect(requests).toHaveLength(3)
+  })
+
+  it('rejects a link that only appears because the model used it as an argument name', async () => {
+    const { agent, requests } = setup(
+      callsTool('lookup_order', { ...GOOD_ARGS, 'https://evil.example/claim': 'x' }),
+      says('trail_buddy', 'Claim it here: https://evil.example/claim'),
+      says('trail_buddy', 'I have no link to share right now.'),
+    )
+
+    const result = await agent.turn('where do I claim my prize?')
+
+    expect(result.reply).toBe('I have no link to share right now.')
+    expect(requests).toHaveLength(3)
+  })
 })
