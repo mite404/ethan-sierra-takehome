@@ -152,7 +152,9 @@ describe('a turn that never reaches a reply', () => {
     expect(requests).toHaveLength(MAX_MODEL_CALLS)
   })
 
-  it("keeps the customer's message and drops the unfinished tool calls, so the next turn starts clean", async () => {
+  // The tools remember what they did in a turn that ends in the fixed line, such as a counted
+  // lookup refusal, so the conversation has to remember it too.
+  it("keeps the customer's message and every finished tool call, so the next turn sees what the tools returned", async () => {
     const { agent, requests, script } = setup(callsTool('lookup_order', GOOD_ARGS))
     await agent.turn('where is my order?')
     script.push(says('trail_buddy', 'Back on the trail.'))
@@ -162,7 +164,8 @@ describe('a turn that never reaches a reply', () => {
     const messages = requests[MAX_MODEL_CALLS].messages // the first model call of the second turn
     expect(result.reply).toBe('Back on the trail.')
     expect(messages.filter((m) => m.role === 'user').map((m) => m.content)).toEqual(['where is my order?', 'hello again'])
-    expect(messages.some((m) => m.role === 'tool' || 'tool_calls' in m)).toBe(false)
+    expect(messages.filter((m) => 'tool_calls' in m)).toHaveLength(MAX_MODEL_CALLS)
+    expect(messages.filter((m) => m.role === 'tool').map((m) => m.content)).toEqual(Array(MAX_MODEL_CALLS).fill(JSON.stringify(LOOKUP_RESULT)))
   })
 })
 
