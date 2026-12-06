@@ -126,10 +126,12 @@ does not match the reply schema. It is sent as a system message after the reject
 That reply was not sent. Problem: it was not valid JSON. Write the reply again with that fixed.
 ```
 
-A reply that fails a check. The reason is filled in by the check:
+A reply that fails a check. The reason is filled in by the check, and several reasons are
+joined with ", and". "In the same mood" stops the model dodging a mood's rule by picking
+another mood:
 
 ```text
-That reply was not sent. Problem: it contains an exclamation mark in the calm_direct mood. Write the reply again in the same mood with that fixed.
+That reply was not sent. Problem: it contains an exclamation mark, which the calm_direct mood does not allow. Write the reply again in the same mood with that fixed.
 ```
 
 ## 4. Fixed line the customer sees when a retry also fails

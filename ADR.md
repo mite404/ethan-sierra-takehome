@@ -363,3 +363,22 @@ shopper picks themselves, such as a category checkbox, which this chat does not 
 same run of checks showed "jet pack" and "back pack" found nothing, because the search
 compares whole words, so each pair of neighbouring query words is also tried joined.
 Tradeoff: a joined pair can match by accident, which ten products make unlikely.
+
+## 41. Code checks each reply against the session's tool results before it is sent
+
+2026-12-06. Before a reply is printed, `checkReply` in `src/checks.ts` tests it against
+rules the prompt states but cannot guarantee. It is a pure function of the reply and every
+tool result of the session, and it returns every problem it finds so the one retry can fix
+them together. In any mood a reply may not state a `$` amount, and every link and discount
+code in it must appear in a tool result. The results are the whole session's, not the
+current turn's, because a customer can ask for a link or a code again in a later turn where
+no tool runs. In `calm_direct` a reply may hold no exclamation mark and no emoji, and it may
+name a catalog product only when that product is on the customer's order or was a match in a
+search they made. A pairing is never allowed there, from either tool, because it is a
+product to sell. The first draft allowed order items only, which left an upset customer
+asking whether the store carries a product with no answer. A failed check uses the retry
+from entry 38, and its note says to write the reply again in the same mood, so the model
+cannot dodge a `calm_direct` rule by relabelling the reply as cheerful. Tradeoff: the model
+reports its own mood, so a reply to an upset customer that is labelled `trail_buddy` skips
+the `calm_direct` rules, and a product is spotted by its catalog name, so a nickname such as
+"the protein bars" is missed.

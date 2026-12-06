@@ -150,4 +150,4 @@ The pairings were checked with a throwaway script against the dataset, not by ap
 
 - `trail_buddy` and `patient_guide`: make every play.
 - `calm_direct`: skip plays marked sell. Code checks the reply and rejects one that names
-  a product not on the customer's order.
+  a product that is neither on the customer's order nor a match from a search they made.

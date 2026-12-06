@@ -228,10 +228,16 @@ check shows an angry message with no tool call still returns `calm_direct`.
 
 **Goal:** code catches a reply that breaks a rule before the customer sees it.
 
+- `checkReply(reply, toolResults)` in `src/checks.ts` is a pure function that returns
+  every problem it finds. The loop passes it every tool result of the session.
 - Any mood: no `$` amount; any discount code or URL must appear in a tool result from
-  this session.
-- `calm_direct`: no exclamation mark, no emoji, and no catalog product that is not on the
-  customer's order.
+  this session. A code is a run of capitals and digits, six characters or more, with at
+  least one of each.
+- `calm_direct`: no exclamation mark, no emoji, and no catalog product unless it is on the
+  customer's order or a search returned it as a match. A pairing is never allowed
+  (ADR entry 41).
+- A product is spotted by its name without the owner, ignoring case. A nickname such as
+  "the protein bars" is not spotted.
 - A failed check returns a reason. The loop sends it back once, then uses the fixed line.
   The loop already sends a note for an unusable reply (ticket 6), so a check only supplies
   its reason and shares that one retry.
