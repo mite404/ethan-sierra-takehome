@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { replySchema } from './prompts'
 import { newTurn, toOpenAITool } from './tool'
 
 const MODEL = 'gpt-4.1-mini'
@@ -7,12 +8,6 @@ const MAX_BAD_REPLIES = 2 // the first is retried once, the second ends the turn
 // Copied from docs/SYSTEM_PROMPT.md section 4. Plain on purpose.
 const FIXED_LINE = 'Sorry, I hit a snag putting that answer together. Could you ask me once more?'
 
-// What the model must answer with when it is not calling a tool. `mood` comes first so the
-// model picks it before it writes.
-const replySchema = z.strictObject({
-  mood: z.enum(['trail_buddy', 'patient_guide', 'calm_direct']),
-  reply: z.string(),
-})
 const RESPONSE_FORMAT = {
   type: 'json_schema' as const,
   json_schema: { name: 'scout_reply', strict: true as const, schema: z.toJSONSchema(replySchema) }, // zod schema → JSON Schema
