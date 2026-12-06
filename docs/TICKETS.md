@@ -196,7 +196,7 @@ time and a date in standard time, and two sessions get different codes.
   resolves to `{ mood, reply }`. The fixed line has `mood: null`.
 - No SDK: the loop needs no OpenAI package, and the real client is plain `fetch`
   (ADR entry 37, ticket 9).
-- The reply schema lives in `src/agent.ts` until ticket 7 moves it to `src/prompts.ts`.
+- The reply schema lives in `src/prompts.ts` (ticket 7).
 
 **Done when:** the probe passes live, and offline specs with a fake model cover a tool
 call then a reply, a response that carries both a tool call and reply text, the step
@@ -213,6 +213,10 @@ through a tool argument. Update ADR entry 16.
 - The reply schema `{ mood, reply }` as a zod object, used for the request and for
   parsing.
 - Moods and flavours as plain objects, so a spec can check them against the docs.
+- The flavour prompts fill a `{FLAVOURS}` slot in the system prompt, because a search
+  result carries only the flavour's name (ADR entry 39).
+- The spec reads `SYSTEM_PROMPT.md` and `TONE.md` and fails when the system prompt, a mood
+  prompt, a flavour prompt, or a tool description differs from them.
 
 **Done when:** a spec confirms every mood name in the schema has a prompt, and a live
 check shows an angry message with no tool call still returns `calm_direct`.
@@ -254,6 +258,9 @@ check shows an angry message with no tool call still returns `calm_direct`.
 - When a tool result carries the `too_many_attempts` play, print Scout's reply, which
   explains what happened, then exit the app (ADR entry 25).
 - `--trace` prints `session.issuedCodes` when the chat ends (ADR entry 36).
+- When this ticket is built, add ADR entries for two decisions that are only written here
+  so far: the trace shows every failure and what the model was told, and a failed model
+  call forgets its turn.
 
 **Done when:** a manual run covers all three features, and a run with no key shows the
 clear message.

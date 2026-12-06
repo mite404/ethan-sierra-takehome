@@ -73,7 +73,8 @@ itself. A strike is only an argument the schema does not define, which only the 
 produce. A second strike for the same tool in one turn removes that tool until the next
 customer message. Other bad arguments are returned without a strike and are bounded by the
 per-turn call cap. Tradeoff: a legitimate request can go unserved for one turn, which is
-better than an unbounded retry loop.
+better than an unbounded retry loop. A tool whose own code throws is handled in entry 38: it
+is reported to the model and removed after one failure.
 
 ## 11. Business refusals are not strikes
 
@@ -149,9 +150,10 @@ steps instead of one.
 
 2026-11-27. OpenAI documents two cases where the final message will not match the reply
 schema: a refusal (`message.refusal` is set) and output cut off at the token limit
-(`finish_reason` is `length`). The loop checks both, parses the reply with zod, retries once,
-then sends a fixed plain line. Tradeoff: the fallback is off-voice, but the customer never
-sees broken JSON. These are not tool strikes (see 10).
+(`finish_reason` is `length`). The loop checks both, parses the reply with zod, retries
+once, then sends a fixed plain line. Tradeoff: the fallback is off-voice, but the customer
+never sees broken JSON. These are not tool strikes (see 10). Since entry 38 the retry also
+tells the model what was wrong with the reply.
 
 ## 21. The model is `gpt-4.1-mini`
 
@@ -332,3 +334,16 @@ the turn after that one failure, so a broken service is not called again. Tradeo
 model sees the error text and could repeat it, so the message tells it to leave the
 technical detail out, and only the one-line message is sent, never a stack trace. This
 extends entry 20, which retried an unusable reply without saying why.
+
+## 39. Flavour prompts live in the system prompt, and results name which one applies
+
+2026-12-06. A search result names a product's flavour, such as `gear_nerd`, and the system
+prompt lists the five flavour prompts under a Flavours heading, filled into a `{FLAVOURS}`
+slot the same way moods fill `{MOODS}`. Before this the name was sent and the prompt behind
+it was not, so the model saw a label with no meaning. The tag table in `src/plays.ts` still
+decides which flavour a product gets. The other choice was to return the prompt text beside
+each product, as plays carry their hints. That puts the text next to the facts but repeats
+it in every search result, and five short prompts are cheap to hold in the system prompt.
+`src/prompts.test.ts` reads `SYSTEM_PROMPT.md` and `TONE.md` and fails when the text sent to
+the model differs from them, so the documents stay the audited source. Tradeoff: every
+request carries all five flavour prompts, including turns with no product in them.

@@ -1,6 +1,6 @@
 # Tone: mood and flavour prompts
 
-Status: draft for audit, 2026-11-28. None of this text has been run against the model.
+Status: draft for audit. First run against the live model on 2026-12-06.
 
 The brand voice is fixed in [SYSTEM_PROMPT.md](SYSTEM_PROMPT.md). These prompts adjust it:
 a mood for how the customer feels, and a flavour for what the product is. The tone for
