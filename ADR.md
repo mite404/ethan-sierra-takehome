@@ -417,3 +417,16 @@ locked out of lookups without seeing it. Keeping the calls makes the conversatio
 tools agree, and it removes code. The alternative was to teach each tool to undo a turn,
 which is three rollbacks to keep right. Tradeoff: a turn that hits the eight-call cap leaves
 all eight calls in history, so later requests in that session are longer.
+
+## 45. A code the customer typed never vouches for a code in a reply
+
+2026-12-06. A code in a reply passes only when a tool returned it in this session. A code
+the customer typed does not count. The alternative was to also let through any code-shaped
+word the customer had typed, so Scout could say "I couldn't find SOBP009" or "SUMMER2026 is
+not one of ours". It was rejected because it gives a code two ways to reach the customer.
+Scout could then tell a customer their own coupon works, and a wrong code in a reply would
+no longer point to one cause. With one source, any code that no tool issued is a model
+mistake. The store issues codes and never accepts them, so Scout has no reason to repeat
+one. Tradeoff: Scout cannot name a coupon or an unknown item number the customer typed and
+has to say "that code" or "that item number". In live runs the model repeated the word on
+its first try in most of them, so those turns cost a second model call.
