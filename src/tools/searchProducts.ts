@@ -6,7 +6,7 @@ import { defineTool } from '../tool'
 const MAX_MATCHES = 3
 const LOW_STOCK_AT_OR_BELOW = 20 // placeholder threshold (docs/TRIGGERS.md)
 
-// Every tag in the catalog, so the model can only filter by a tag that exists.
+// Every tag in the catalog, so the model can only pass a tag that exists.
 const CATALOG_TAGS = [...new Set(CATALOG.flatMap((p) => p.Tags))]
 
 // 'hiking' → 'hik', 'skis' → 'ski'. A word that would shrink below three letters is kept whole.
@@ -34,20 +34,29 @@ const toMatch = (product: Product) => ({
   flavour: flavourFor(product.Tags),
 })
 
-// (query, tags) → the best matches, most query hits first, ties in catalog order.
-// With tags, only tagged products are kept and each one is a match; the query only ranks them.
+// 'jet pack' → 'jet pack jetpack'. Each pair of neighbouring words is also tried joined,
+// so a product name typed as two words still matches.
+const withJoinedPairs = (query: string) => {
+  const tokens = query.toLowerCase().match(/[a-z0-9]+/g) ?? []
+  return [...tokens, ...tokens.slice(1).map((token, i) => tokens[i] + token)].join(' ')
+}
+
+// (query, tags) → the best matches: most query hits first, then tagged products, then catalog order.
+// A product matches when the query hits it or it carries one of the tags. The model guesses
+// the tags from the customer's words, so a tag can add a product or move it up, and it
+// never removes one the query names (ADR 40).
 // ponytail: keyword match with naive suffix stripping, no synonyms ("bag" misses the Backpack). Upgrade to embeddings.
 function rankProducts(query: string, tags: string[]): Product[] {
-  const queryWords = [...wordsIn(query)]
+  const queryWords = [...wordsIn(withJoinedPairs(query))]
   const querySkus = new Set(query.toUpperCase().match(/[A-Z0-9]+/g) ?? []) // a SKU matches whole, ignoring case
 
-  return INDEX.filter(({ product }) => tags.length === 0 || product.Tags.some((t) => tags.includes(t)))
-    .map(({ product, words }) => ({
-      product,
-      hits: queryWords.filter((w) => words.has(w)).length + (querySkus.has(product.SKU) ? 1 : 0),
-    }))
-    .filter(({ hits }) => hits > 0 || tags.length > 0)
-    .sort((a, b) => b.hits - a.hits) // stable sort, so ties keep catalog order
+  return INDEX.map(({ product, words }) => ({
+    product,
+    hits: queryWords.filter((w) => words.has(w)).length + (querySkus.has(product.SKU) ? 1 : 0),
+    tagged: product.Tags.some((t) => tags.includes(t)),
+  }))
+    .filter(({ hits, tagged }) => hits > 0 || tagged)
+    .sort((a, b) => b.hits - a.hits || Number(b.tagged) - Number(a.tagged)) // stable sort, so ties keep catalog order
     .slice(0, MAX_MATCHES)
     .map(({ product }) => product)
 }
