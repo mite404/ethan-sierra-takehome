@@ -78,8 +78,9 @@ strike count resets on the next turn, and neither a refusal nor a wrong-typed va
 - Compute pairings and attach plays (TRIGGERS.md). `pairings` is empty unless the order is
   `delivered`, so the model never holds a product to sell before the offer is allowed.
 - Items and pairings are `{ sku, name }`. A refusal returns `facts: null`.
-- The tool is made by `createLookupOrder()`, once per session, because it holds that
-  session's verified email and refusal count.
+- The tool is made by `createLookupOrder(session)`, once per session, because it holds
+  that session's refusal count. It writes the verified email to the shared `session`
+  (ADR entry 36).
 - On no match, return the `recheck_details` play and no facts. The result is identical
   whether the email, the order number, or both were wrong.
 - The first successful lookup binds the session to that email. This check runs before the
@@ -149,15 +150,18 @@ session, `pairs_well` is returned once and never again, even for a different pro
   Scout states cannot disagree with the hours the code enforces.
 - `isOpen(promo, now)` is a pure function that returns true or false. The tool does the
   acting: it reads the clock, calls `isOpen`, issues the code, and saves it to the session.
-- The tool is made by `createEarlyRisers(now)`, once per session. `now` is a function
-  that returns the current time, so tests can set it.
+- The tool is made by `createEarlyRisers(now, session)`, once per session. `now` is a
+  function that returns the current time, so tests can set it.
+- Each issued code adds one line to `session.issuedCodes`: the code, when it was issued,
+  and the verified email, or `null` if the customer has not looked up an order. The email
+  is never in the tool's result (ADR entry 36).
 - Convert to `America/Los_Angeles` with `Intl.DateTimeFormat`. The window is 8:00:00 to
   9:59:59 AM.
 - The code is human readable and unique: the code word, the percent off, a dash, and four
   random characters, such as `RISER10-K7QF`. The percent comes from the constant. The
   four characters come from `crypto.randomInt` and leave out `I`, `O`, `0`, and `1`.
-  Mark it with a `ponytail:` comment: random is not guaranteed unique, and a real system
-  records issued codes.
+  Mark it with a `ponytail:` comment: random is not guaranteed unique, and a real
+  checkout system issues and records each code.
 - One code per session. A repeat request returns the same code, even after the window
   closes.
 - `SCOUT_NOW` environment variable overrides the clock when no `now` is passed in, so the
@@ -231,6 +235,7 @@ check shows an angry message with no tool call still returns `calm_direct`.
 - A missing or rejected API key prints one clear line and exits, with no stack trace.
 - When a tool result carries the `too_many_attempts` play, print Scout's reply, which
   explains what happened, then exit the app (ADR entry 25).
+- `--trace` prints `session.issuedCodes` when the chat ends (ADR entry 36).
 
 **Done when:** a manual run covers all three features, and a run with no key shows the
 clear message.

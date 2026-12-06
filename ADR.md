@@ -289,3 +289,21 @@ itself. The code is human readable and still unique, such as `RISER10-K7QF`: a w
 percent off taken from the constant, and four random characters that leave out `I`, `O`,
 `0`, and `1`. Tradeoff: the constant assumes a daily window in one time zone, so a promotion
 with another kind of rule, such as a date range, needs a new field.
+
+## 36. A shared session links an issued promo code to the verified customer
+
+2026-12-06. The tools of one chat share a small `session` object with two fields: the
+verified email, written by `lookup_order`, and the list of promo codes issued, written by
+`issue_early_risers_code`. Each line of that list holds the code, when it was issued, and
+the verified email or `null`. This is the half of promo tracking a chat agent owns. Checkout
+records who redeemed a code, and joining the two lists on the code shows which chats led to
+a sale, how many issued codes went unused, and whether a code was shared. That is why the
+code keeps a random part and carries nothing from the customer's email: the login at
+checkout already says who redeemed, the random part says which chat issued it, and email
+characters in a code would leak personal data and collide. Only state that more than one
+part of the app needs goes on the session. The refusal count, the plays already made, and
+the issued code stay private inside their tools. The model never sees the session, and a
+test checks the email stays out of the promo tool's result. Tradeoff: the tools are no
+longer fully sealed from each other, the email is the one verified at the moment of issue,
+so a customer who looks up an order afterwards is recorded as `null`, and the list lives in
+memory until the CLI ticket prints it.
