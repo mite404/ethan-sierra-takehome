@@ -104,7 +104,7 @@ model call (system prompt + our own message array + 3 tools)
    |        zod validates arguments  -> error goes back; 2nd error removes the tool
    |        tool runs its own rules  -> returns { facts, plays }
    v
-model returns { mood, reply }
+model returns { feeling, mood, reply }
    |
    v
 reply checks in code (no "$", codes and links must come from tools, calm_direct rules)

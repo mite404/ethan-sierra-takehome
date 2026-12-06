@@ -213,8 +213,8 @@ through a tool argument. Update ADR entry 16.
 **Goal:** the text in SYSTEM_PROMPT.md and TONE.md, assembled in one file.
 
 - The system prompt, built from the persona and the mood table.
-- The reply schema `{ mood, reply }` as a zod object, used for the request and for
-  parsing.
+- The reply schema `{ feeling, mood, reply }` as a zod object, used for the request and
+  for parsing. `feeling` is how the customer sounds, and it stays inside the loop.
 - Moods and flavours as plain objects, so a spec can check them against the docs.
 - The flavour prompts fill a `{FLAVOURS}` slot in the system prompt, because a search
   result carries only the flavour's name (ADR entry 39).

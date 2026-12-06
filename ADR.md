@@ -382,3 +382,16 @@ cannot dodge a `calm_direct` rule by relabelling the reply as cheerful. Tradeoff
 reports its own mood, so a reply to an upset customer that is labelled `trail_buddy` skips
 the `calm_direct` rules, and a product is spotted by its catalog name, so a nickname such as
 "the protein bars" is missed.
+
+## 42. The model names the customer's feeling before the mood
+
+2026-12-06. The reply is now `{ feeling, mood, reply }`, with `feeling` one of `frustrated`,
+`unsure`, or `fine`, written before the mood. Asked for the mood alone, the live model
+labelled a frustrated customer `trail_buddy` whenever the message also held a question, and
+rewording the mood prompt did not fix it. Naming the feeling first did: in a live run of
+nine messages, four times each, every reply picked the expected mood. The prompt maps each
+feeling to one mood, and a tool result with the `own_the_problem` play also counts as
+frustrated. `turn` still returns `{ mood, reply }`, so the feeling stays inside the loop. A
+separate classifier call was tried and dropped, because it read a plain order question as
+frustrated and costs an extra call. Tradeoff: code does not check that the mood matches the
+feeling, so the mapping is only as good as the model following the prompt.
