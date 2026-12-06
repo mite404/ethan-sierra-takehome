@@ -57,7 +57,7 @@ function anyMoodProblems(text: string, toolResults: string[]): string[] {
   return [
     ...(PRICE.test(text) ? ['it states a price, and the catalog has no prices'] : []),
     ...links.filter((link) => !fromATool(link)).map((link) => `it contains a link no tool returned: ${link}`),
-    ...codes.filter((code) => !fromATool(code)).map((code) => `it contains a discount code no tool issued: ${code}`),
+    ...codes.filter((code) => !fromATool(code)).map((code) => `it contains ${code}, which reads as a discount code and did not come from issue_early_risers_code. Do not invent a code or repeat one the customer typed; call it "that code" or "that item number". Only show a code that issue_early_risers_code returned`),
   ]
 }
 
