@@ -422,14 +422,14 @@ all eight calls in history, so later requests in that session are longer.
 
 2026-12-06. A code in a reply passes only when a tool returned it in this session. A code
 the customer typed does not count. The alternative was to also let through any code-shaped
-word the customer had typed, so Scout could say "I couldn't find SOBP009" or "SUMMER2026 is
-not one of ours". It was rejected because it gives a code two ways to reach the customer.
-Scout could then tell a customer their own coupon works, and a wrong code in a reply would
-no longer point to one cause. With one source, any code that no tool issued is a model
-mistake. The store issues codes and never accepts them, so Scout has no reason to repeat
-one. Tradeoff: Scout cannot name a coupon or an unknown item number the customer typed and
-has to say "that code" or "that item number". In live runs the model repeated the word on
-its first try in most of them, so those turns cost a second model call.
+word the customer had typed, so Scout could say "SUMMER2026 is not one of ours". It was
+rejected because it gives a code two ways to reach the customer. Scout could then tell a
+customer their own coupon works, and a wrong code in a reply would no longer point to one
+cause. With one source, any code that no tool issued is a model mistake. The store issues
+codes and never accepts them, so Scout has no reason to repeat one. A word in the item
+number shape (`SO`, two capitals, three digits) is not a code, so Scout may say "I couldn't
+find SOBP009". Tradeoff: Scout cannot name a coupon the customer typed and has to say "that
+code".
 
 ## 46. A query that names nothing in the catalog returns nothing, whatever the tags
 
