@@ -187,8 +187,8 @@ time and a date in standard time, and two sessions get different codes.
   it. Only a response with no tool call is the reply (ADR entry 31).
 - Stop after eight model calls in one turn and send the fixed line. The cap is one named
   constant. It counts model calls inside one turn, never turns in a conversation.
-- A capped turn keeps the customer's message in history and drops its unfinished tool
-  calls, so the next turn starts clean.
+- A turn that ends in the fixed line keeps the customer's message and every finished
+  tool call and result in history. Only the rejected replies are dropped (ADR entry 44).
 - Handle a refusal and `finish_reason: "length"` (ADR entry 20). The retry shows the model
   the rejected reply and a note saying what was wrong. Neither is kept in history
   (ADR entry 38).

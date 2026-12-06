@@ -406,3 +406,14 @@ The filter sits inside `checkReply`, so every caller gets it. The alternative wa
 `dispatch` to return whether the tool ran, which changes its return type for one reader.
 Tradeoff: a tool that repeats its arguments in `facts` would reopen the gap, and none of the
 three does.
+
+## 44. A turn that ends in the fixed line keeps its tool calls
+
+2026-12-06. A turn that ends in the fixed line keeps its tool calls and results in history.
+It used to drop them so the next turn started clean, but the tools kept what they had done:
+a counted lookup refusal, a pairing marked as offered, a low-stock note marked as said. The
+model then forgot a warning the tool believed it had delivered, and a customer could be
+locked out of lookups without seeing it. Keeping the calls makes the conversation and the
+tools agree, and it removes code. The alternative was to teach each tool to undo a turn,
+which is three rollbacks to keep right. Tradeoff: a turn that hits the eight-call cap leaves
+all eight calls in history, so later requests in that session are longer.
