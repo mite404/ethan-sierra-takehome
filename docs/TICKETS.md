@@ -250,6 +250,11 @@ clear message.
   `error` order, angry customer, unsure shopper,
   promo inside and outside the window, promo never mentioned unprompted, an unknown SKU.
 - README: setup, usage, the design in a few paragraphs, and a link to ADR.md.
+- README, under extensions: each issued promo code is recorded with the verified customer
+  (ADR entry 36), so marketing can later find customers who never asked for a promotion
+  and reward them with an unprompted code. It is not built: it needs customer tenure and
+  a checkout system, which this exercise does not have, and every request would have to
+  be recorded, including those refused outside the window.
 - Upload to a TypeScript multi-file CoderPad with `.env`, then run both targets there.
 
 **Done when:** simulations pass, and both CoderPad targets run on the uploaded copy.

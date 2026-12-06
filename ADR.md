@@ -296,9 +296,10 @@ with another kind of rule, such as a date range, needs a new field.
 verified email, written by `lookup_order`, and the list of promo codes issued, written by
 `issue_early_risers_code`. Each line of that list holds the code, when it was issued, and
 the verified email or `null`. This is the half of promo tracking a chat agent owns. Checkout
-records who redeemed a code, and joining the two lists on the code shows which chats led to
-a sale, how many issued codes went unused, and whether a code was shared. That is why the
-code keeps a random part and carries nothing from the customer's email: the login at
+records who redeemed a code, and joining the two lists on the code shows which issued codes
+led to a sale, how many went unused, and whether a code was shared. The list holds only
+those three values for each code. Nothing the customer or Scout says is recorded. That is
+why the code keeps a random part and carries nothing from the customer's email: the login at
 checkout already says who redeemed, the random part says which chat issued it, and email
 characters in a code would leak personal data and collide. Only state that more than one
 part of the app needs goes on the session. The refusal count, the plays already made, and
