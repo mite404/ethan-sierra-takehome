@@ -14,6 +14,9 @@ const RESPONSE_FORMAT = {
   json_schema: { name: 'scout_reply', strict: true as const, schema: z.toJSONSchema(replySchema) }, // zod schema → JSON Schema
 }
 
+type Reply = z.infer<typeof replySchema>
+type OpenAITool = ReturnType<typeof toOpenAITool>
+
 // The parts of OpenAI's Chat Completions request and response this loop uses (PRD section 5).
 type ToolCall = { id: string; type: 'function'; function: { name: string; arguments: string } }
 type Message =
@@ -23,7 +26,7 @@ type Message =
 type ModelRequest = {
   model: string
   messages: Message[]
-  tools?: ReturnType<typeof toOpenAITool>[]
+  tools?: OpenAITool[]
   parallel_tool_calls?: false
   response_format: typeof RESPONSE_FORMAT
 }
@@ -37,11 +40,11 @@ const rejectedNote = (problem: string, sameMood: boolean) =>
   `That reply was not sent. Problem: ${problem}. Write the reply again${sameMood ? ' in the same mood' : ''} with that fixed.`
 
 // What one turn hands back. `mood` is null only for the fixed line.
-type TurnResult = { mood: z.infer<typeof replySchema>['mood'] | null; reply: string }
+type TurnResult = { mood: Reply['mood'] | null; reply: string }
 
 // Choice → the reply, or the problem that makes it unusable: a refusal, output cut off at
 // the token limit, text that is not JSON, or JSON that does not match the schema.
-function readReply(choice: Choice): { reply: z.infer<typeof replySchema> } | { problem: string } {
+function readReply(choice: Choice): { reply: Reply } | { problem: string } {
   const { content, refusal } = choice.message
   if (refusal) return { problem: 'it was a refusal, not a reply in the required JSON format' }
   if (choice.finish_reason === 'length') return { problem: 'it was cut off before it finished, so it needs to be shorter' }
@@ -60,12 +63,21 @@ function readReply(choice: Choice): { reply: z.infer<typeof replySchema> } | { p
 
 // Choice → the reply to send, or the problems that stop it: it could not be read, or it
 // breaks a rule in src/checks.ts. `sameMood` says whether the rewrite must keep its mood.
-function judgeReply(choice: Choice, toolResults: string[]): { reply: z.infer<typeof replySchema> } | { problems: string[]; sameMood: boolean } {
+function judgeReply(choice: Choice, toolResults: string[]): { reply: Reply } | { problems: string[]; sameMood: boolean } {
   const read = readReply(choice) // Choice → reply, or the problem with it
   if ('problem' in read) return { problems: [read.problem], sameMood: false }
   const problems = checkReply(read.reply, toolResults) // reply → the rules it breaks
   return problems.length === 0 ? read : { problems, sameMood: true }
 }
+
+// The conversation and the tools still offered → one request. OpenAI rejects an empty tool
+// list, so both tool fields are left out when every tool is removed.
+const requestFor = (messages: Message[], offered: OpenAITool[]): ModelRequest => ({
+  model: MODEL,
+  messages,
+  ...(offered.length > 0 ? { tools: offered, parallel_tool_calls: false as const } : {}),
+  response_format: RESPONSE_FORMAT,
+})
 
 /**
  * Makes Scout for one session. The agent keeps the conversation and resends all of it on
@@ -101,13 +113,7 @@ export function createAgent(options: {
 
       for (let modelCalls = 0; modelCalls < MAX_MODEL_CALLS && badReplies < MAX_BAD_REPLIES; modelCalls++) {
         const offered = turn.tools().map(toOpenAITool) // Tool[] → OpenAI function tools
-        const response = await options.model({
-          model: MODEL,
-          messages: [system, ...history, ...correction],
-          // OpenAI rejects an empty tool list, so both fields are left out when every tool is removed.
-          ...(offered.length > 0 ? { tools: offered, parallel_tool_calls: false as const } : {}),
-          response_format: RESPONSE_FORMAT,
-        })
+        const response = await options.model(requestFor([system, ...history, ...correction], offered))
         const choice = response.choices[0]
 
         // A tool call always wins: any text sent alongside it is dropped (ADR 31).
