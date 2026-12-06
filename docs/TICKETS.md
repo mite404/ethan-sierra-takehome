@@ -186,7 +186,11 @@ time and a date in standard time, and two sessions get different codes.
   constant. It counts model calls inside one turn, never turns in a conversation.
 - A capped turn keeps the customer's message in history and drops its unfinished tool
   calls, so the next turn starts clean.
-- Handle a refusal and `finish_reason: "length"` (ADR entry 20).
+- Handle a refusal and `finish_reason: "length"` (ADR entry 20). The retry shows the model
+  the rejected reply and a note saying what was wrong. Neither is kept in history
+  (ADR entry 38).
+- A tool whose own code throws does not crash the turn. The dispatcher tells the model the
+  tool failed and why, and removes the tool for the rest of the turn (ADR entry 38).
 - The model client is passed in as one function, request in and response out, so specs
   use a fake. `createAgent({ model, tools, systemPrompt })` returns `turn(message)`, which
   resolves to `{ mood, reply }`. The fixed line has `mood: null`.
@@ -222,6 +226,8 @@ check shows an angry message with no tool call still returns `calm_direct`.
 - `calm_direct`: no exclamation mark, no emoji, and no catalog product that is not on the
   customer's order.
 - A failed check returns a reason. The loop sends it back once, then uses the fixed line.
+  The loop already sends a note for an unusable reply (ticket 6), so a check only supplies
+  its reason and shares that one retry.
 
 **Done when:** specs give one failing and one passing reply for each check.
 
@@ -236,7 +242,12 @@ check shows an angry message with no tool call still returns `calm_direct`.
   says what that tool does. It is written by code, never by the model, and is skipped
   when output is not a terminal (ADR entry 32).
 - `--trace` prints each tool call, its plays, the mood, and any failed check, to
-  stderr.
+  stderr. It also prints every failure and what the model was told about it: a tool call
+  that was corrected or removed, a tool that threw, and a rejected reply with its reason.
+  The loop reports these to the CLI as they happen.
+- A model call that fails, such as a rate limit or a network error, prints one clear line
+  and the session carries on. The loop forgets that turn, so asking again does not send
+  the customer's message twice. Today the message stays in history.
 - The model client is one `fetch` call to Chat Completions, passed to `createAgent`
   (ADR entry 37).
 - A missing or rejected API key prints one clear line and exits, with no stack trace.

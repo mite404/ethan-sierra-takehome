@@ -108,6 +108,20 @@ lookup_order was called with arguments that are not valid JSON. Call it again wi
 There is no tool named refund_order. The tools are lookup_order, search_products, issue_early_risers_code.
 ```
 
+A tool whose own code failed, such as a service being down. The reason is the error's
+one-line message. The tool is then unavailable for the rest of the turn:
+
+```text
+lookup_order failed: order service timed out. Tell the customer you couldn't complete that step and suggest they ask again. Leave the technical detail out of your reply.
+```
+
+A reply that cannot be used: a refusal, cut-off output, text that is not JSON, or JSON that
+does not match the reply schema. It is sent as a system message after the rejected reply:
+
+```text
+That reply was not sent. Problem: it was not valid JSON. Write the reply again with that fixed.
+```
+
 A reply that fails a check. The reason is filled in by the check:
 
 ```text

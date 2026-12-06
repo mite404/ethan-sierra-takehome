@@ -317,3 +317,18 @@ pass a fake that plays scripted responses. No OpenAI package and no AI SDK is in
 loop reads four fields of the response, so it declares those few types itself, and the
 request is plain JSON the reader can see in full. Tradeoff: no typed error classes or
 built-in retries, so the CLI turns a failed request into its own clear message.
+
+## 38. A failure inside a turn is sent back to the model with its reason
+
+2026-12-06. When something fails inside a turn, the model is told what failed and why, in
+the same turn, so it can correct itself or explain it to the customer. Three paths now do
+this. A tool call with bad arguments already got a message naming the problem (entry 10). A
+reply that cannot be used is sent back with a note, `That reply was not sent. Problem: ...`,
+placed after the rejected reply. Both go with the next model call only and are never kept in
+history, so a later turn does not see a reply the customer never saw. A tool whose own code
+throws, such as a service being down, no longer crashes the turn: the model gets the error's
+one-line message and the line to give the customer, and the tool is removed for the rest of
+the turn after that one failure, so a broken service is not called again. Tradeoff: the
+model sees the error text and could repeat it, so the message tells it to leave the
+technical detail out, and only the one-line message is sent, never a stack trace. This
+extends entry 20, which retried an unusable reply without saying why.
