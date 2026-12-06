@@ -134,7 +134,7 @@ another mood:
 That reply was not sent. Problem: it contains an exclamation mark, which the calm_direct mood does not allow. Write the reply again in the same mood with that fixed.
 ```
 
-## 4. Fixed line the customer sees when a retry also fails
+## 4. Apology response the customer sees when a retry also fails
 
 This covers a failed check, a refusal, and cut-off output. It is plain on purpose.
 

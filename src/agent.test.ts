@@ -4,14 +4,14 @@ import { defineTool } from './tool'
 
 // The loop is tested offline with a fake model: a function that hands back scripted
 // responses and keeps every request it was sent. Response shapes are the ones seen in the
-// live probe (docs/PRD.md section 5). The fixed line is copied from docs/SYSTEM_PROMPT.md
+// live probe (docs/PRD.md section 5). The apology response is copied from docs/SYSTEM_PROMPT.md
 // section 4.
 
 type Model = Parameters<typeof createAgent>[0]['model']
 type ModelRequest = Parameters<Model>[0]
 type ModelResponse = Awaited<ReturnType<Model>>
 
-const FIXED_LINE = 'Sorry, I hit a snag putting that answer together. Could you ask me once more?'
+const APOLOGY_RESPONSE = 'Sorry, I hit a snag putting that answer together. Could you ask me once more?'
 const SYSTEM_PROMPT = 'You are Scout.'
 const MAX_MODEL_CALLS = 8 // ADR entry 24
 
@@ -143,16 +143,16 @@ describe('the session', () => {
 })
 
 describe('a turn that never reaches a reply', () => {
-  it('stops after eight model calls and returns the fixed line', async () => {
+  it('stops after eight model calls and returns the apology response', async () => {
     const { agent, requests } = setup(callsTool('lookup_order', GOOD_ARGS)) // the model asks for the tool forever
 
     const result = await agent.turn('where is my order?')
 
-    expect(result).toEqual({ mood: null, reply: FIXED_LINE })
+    expect(result).toEqual({ mood: null, reply: APOLOGY_RESPONSE })
     expect(requests).toHaveLength(MAX_MODEL_CALLS)
   })
 
-  // The tools remember what they did in a turn that ends in the fixed line, such as a counted
+  // The tools remember what they did in a turn that ends in the apology response, such as a counted
   // lookup refusal, so the conversation has to remember it too.
   it("keeps the customer's message and every finished tool call, so the next turn sees what the tools returned", async () => {
     const { agent, requests, script } = setup(callsTool('lookup_order', GOOD_ARGS))
@@ -227,12 +227,12 @@ describe('a reply that cannot be used', () => {
     expect(requests).toHaveLength(2)
   })
 
-  it.each(broken)('%s, twice: returns the fixed line and stops asking', async (_name, bad) => {
+  it.each(broken)('%s, twice: returns the apology response and stops asking', async (_name, bad) => {
     const { agent, requests } = setup(bad)
 
     const result = await agent.turn('where is my order?')
 
-    expect(result).toEqual({ mood: null, reply: FIXED_LINE })
+    expect(result).toEqual({ mood: null, reply: APOLOGY_RESPONSE })
     expect(requests).toHaveLength(2)
   })
 })
@@ -250,12 +250,12 @@ describe('a reply that breaks a rule', () => {
     expect(messages[messages.length - 1].content).toMatch(/^That reply was not sent\. Problem: .*price.*Write the reply again in the same mood with that fixed\.$/i)
   })
 
-  it('returns the fixed line when the second answer breaks a rule too', async () => {
+  it('returns the apology response when the second answer breaks a rule too', async () => {
     const { agent, requests } = setup(says('trail_buddy', 'That pack is $49.99!'))
 
     const result = await agent.turn('how much is the backpack?')
 
-    expect(result).toEqual({ mood: null, reply: FIXED_LINE })
+    expect(result).toEqual({ mood: null, reply: APOLOGY_RESPONSE })
     expect(requests).toHaveLength(2)
   })
 

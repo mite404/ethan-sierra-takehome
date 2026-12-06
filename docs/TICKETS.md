@@ -185,9 +185,9 @@ time and a date in standard time, and two sessions get different codes.
 - Run tool calls through the dispatcher and append results, until the model replies.
 - A tool call always wins: when a response carries a tool call, ignore any reply text in
   it. Only a response with no tool call is the reply (ADR entry 31).
-- Stop after eight model calls in one turn and send the fixed line. The cap is one named
+- Stop after eight model calls in one turn and send the apology response. The cap is one named
   constant. It counts model calls inside one turn, never turns in a conversation.
-- A turn that ends in the fixed line keeps the customer's message and every finished
+- A turn that ends in the apology response keeps the customer's message and every finished
   tool call and result in history. Only the rejected replies are dropped (ADR entry 44).
 - Handle a refusal and `finish_reason: "length"` (ADR entry 20). The retry shows the model
   the rejected reply and a note saying what was wrong. Neither is kept in history
@@ -196,7 +196,7 @@ time and a date in standard time, and two sessions get different codes.
   tool failed and why, and removes the tool for the rest of the turn (ADR entry 38).
 - The model client is passed in as one function, request in and response out, so specs
   use a fake. `createAgent({ model, tools, systemPrompt })` returns `turn(message)`, which
-  resolves to `{ mood, reply }`. The fixed line has `mood: null`.
+  resolves to `{ mood, reply }`. The apology response has `mood: null`.
 - No SDK: the loop needs no OpenAI package, and the real client is plain `fetch`
   (ADR entry 37, ticket 9).
 - The reply schema lives in `src/prompts.ts` (ticket 7).
@@ -238,7 +238,7 @@ check shows an angry message with no tool call still returns `calm_direct`.
   (ADR entry 41).
 - A product is spotted by its name without the owner, ignoring case. A nickname such as
   "the protein bars" is not spotted.
-- A failed check returns a reason. The loop sends it back once, then uses the fixed line.
+- A failed check returns a reason. The loop sends it back once, then uses the apology response.
   The loop already sends a note for an unusable reply (ticket 6), so a check only supplies
   its reason and shares that one retry.
 

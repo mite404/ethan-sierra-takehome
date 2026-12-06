@@ -407,9 +407,9 @@ The filter sits inside `checkReply`, so every caller gets it. The alternative wa
 Tradeoff: a tool that repeats its arguments in `facts` would reopen the gap, and none of the
 three does.
 
-## 44. A turn that ends in the fixed line keeps its tool calls
+## 44. A turn that ends in the apology response keeps its tool calls
 
-2026-12-06. A turn that ends in the fixed line keeps its tool calls and results in history.
+2026-12-06. A turn that ends in the apology response keeps its tool calls and results in history.
 It used to drop them so the next turn started clean, but the tools kept what they had done:
 a counted lookup refusal, a pairing marked as offered, a low-stock note marked as said. The
 model then forgot a warning the tool believed it had delivered, and a customer could be

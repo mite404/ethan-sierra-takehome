@@ -7,7 +7,7 @@ const MODEL = 'gpt-4.1-mini'
 const MAX_MODEL_CALLS = 8 // per turn, never per session (ADR 24)
 const MAX_BAD_REPLIES = 2 // the first is retried once, the second ends the turn (ADR 20)
 // Copied from docs/SYSTEM_PROMPT.md section 4. Plain on purpose.
-const FIXED_LINE = 'Sorry, I hit a snag putting that answer together. Could you ask me once more?'
+const APOLOGY_RESPONSE = 'Sorry, I hit a snag putting that answer together. Could you ask me once more?'
 
 const RESPONSE_FORMAT = {
   type: 'json_schema' as const,
@@ -39,7 +39,7 @@ type ModelResponse = { choices: Choice[] }
 const rejectedNote = (problem: string, sameMood: boolean) =>
   `That reply was not sent. Problem: ${problem}. Write the reply again${sameMood ? ' in the same mood' : ''} with that fixed.`
 
-// What one turn hands back. `mood` is null only for the fixed line.
+// What one turn hands back. `mood` is null only for the apology response.
 type TurnResult = { mood: Reply['mood'] | null; reply: string }
 
 // Choice → the reply, or the problem that makes it unusable: a refusal, output cut off at
@@ -99,7 +99,7 @@ export function createAgent(options: {
     /**
      * Runs one turn: one customer message in, one reply out. Tool calls the model asks for
      * are run in between. A reply that cannot be read or that breaks a rule in src/checks.ts
-     * is sent back once with the reason. A turn the model cannot finish returns the fixed line.
+     * is sent back once with the reason. A turn the model cannot finish returns the apology response.
      * @throws Whatever `options.model` throws, such as a network failure.
      */
     async turn(customerMessage: string): Promise<TurnResult> {
@@ -139,7 +139,7 @@ export function createAgent(options: {
 
       // The turn did not reach a reply. Its tool calls and results stay in history, because
       // the tools remember what they did, such as a counted lookup refusal (ADR 44).
-      return { mood: null, reply: FIXED_LINE }
+      return { mood: null, reply: APOLOGY_RESPONSE }
     },
   }
 }
