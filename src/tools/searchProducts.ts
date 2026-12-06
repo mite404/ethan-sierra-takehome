@@ -15,8 +15,13 @@ const stem = (word: string) => {
   return stemmed.length >= 3 ? stemmed : word
 }
 
-// text → the set of stemmed words of three letters or more
-const wordsIn = (text: string) => new Set((text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => w.length >= 3).map(stem))
+// Words that say nothing about a product. "for" alone used to match three descriptions.
+// ponytail: a hand-kept list. Swap in a stopword library if the catalog grows past what one person can read.
+const FILLER_WORDS = new Set(['the', 'and', 'for', 'with', 'your', 'you', 'this', 'that', 'are', 'any', 'from', 'all', 'have', 'can', 'something'])
+
+// text → the set of stemmed words of three letters or more, without filler words
+const wordsIn = (text: string) =>
+  new Set((text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => w.length >= 3 && !FILLER_WORDS.has(w)).map(stem))
 
 // Each product with the words of its name, description, and tags, built once when this module loads.
 const INDEX = CATALOG.map((product) => ({
