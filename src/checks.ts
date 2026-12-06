@@ -9,6 +9,7 @@ const LINK = /https?:\/\/\S+/g
 const AFTER_LINK = /[.,;:!?)\]'"]+$/ // punctuation that follows a link and is not part of it
 const CODE_SHAPED = /[A-Z0-9]+(?:-[A-Z0-9]+)*/g // 'RISER10-K7QM', 'SAVE20NOW', and also 'I' and '10'
 const MIN_CODE_LENGTH = 6 // an order number such as W001 is shorter, so it is never taken for a code
+const TIME_RANGE = /^\d{1,2}(?:AM|PM)?-\d{1,2}(?:AM|PM)$/ // '8-10AM', '8AM-10AM': hours, never a code
 const EMOJI = /\p{Extended_Pictographic}/u
 
 // "Zack's Bulk Up Protein Bars" → 'Bulk Up Protein Bars', the name a reply is searched for.
@@ -50,7 +51,7 @@ function anyMoodProblems(text: string, toolResults: string[]): string[] {
   const links = (text.match(LINK) ?? []).map((link) => link.replace(AFTER_LINK, ''))
   // Links are taken out first, so a tracking number inside a link is not read as a code.
   const codes = (text.replace(LINK, ' ').match(CODE_SHAPED) ?? []).filter(
-    (token) => token.length >= MIN_CODE_LENGTH && /[A-Z]/.test(token) && /\d/.test(token),
+    (token) => token.length >= MIN_CODE_LENGTH && /[A-Z]/.test(token) && /\d/.test(token) && !TIME_RANGE.test(token),
   )
 
   return [
