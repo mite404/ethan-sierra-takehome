@@ -16,7 +16,8 @@ const SYSTEM_PROMPT = 'You are Scout.'
 const MAX_MODEL_CALLS = 8 // ADR entry 24
 
 const GOOD_ARGS = { email: 'jane@example.com', orderNumber: '#W002' }
-const LOOKUP_RESULT = { facts: { status: 'delivered' }, plays: [{ play: 'share_tracking', hint: 'Give the link.' }] }
+const TRACKING_URL = 'https://tools.usps.com/go/TrackConfirmAction?tLabels=TRK123456789'
+const LOOKUP_RESULT = { facts: { status: 'delivered', trackingUrl: TRACKING_URL }, plays: [{ play: 'share_tracking', hint: 'Give the link.' }] }
 
 // A response where the model asks for a tool. `content` is any text it sent alongside.
 const callsTool = (name: string, args: object, content: string | null = null): ModelResponse => ({
@@ -220,6 +221,52 @@ describe('a reply that cannot be used', () => {
     const result = await agent.turn('where is my order?')
 
     expect(result).toEqual({ mood: null, reply: FIXED_LINE })
+    expect(requests).toHaveLength(2)
+  })
+})
+
+// The checks themselves are tested in src/checks.test.ts. These cases cover the loop's part:
+// it runs them on every reply and hands them the tool results of the whole session.
+describe('a reply that breaks a rule', () => {
+  it('goes back to the model with the reason, and a fixed second answer is used', async () => {
+    const { agent, requests } = setup(says('trail_buddy', 'That pack is $49.99!'), says('trail_buddy', 'That pack is a good one!'))
+
+    const result = await agent.turn('how much is the backpack?')
+
+    const messages = requests[1].messages
+    expect(result).toEqual({ mood: 'trail_buddy', reply: 'That pack is a good one!' })
+    expect(messages[messages.length - 1].content).toMatch(/^That reply was not sent\. Problem: .*price.*Write the reply again in the same mood with that fixed\.$/i)
+  })
+
+  it('returns the fixed line when the second answer breaks a rule too', async () => {
+    const { agent, requests } = setup(says('trail_buddy', 'That pack is $49.99!'))
+
+    const result = await agent.turn('how much is the backpack?')
+
+    expect(result).toEqual({ mood: null, reply: FIXED_LINE })
+    expect(requests).toHaveLength(2)
+  })
+
+  it('accepts a link a tool returned in an earlier turn of the session', async () => {
+    const { agent, requests } = setup(
+      callsTool('lookup_order', GOOD_ARGS),
+      says('trail_buddy', 'Delivered!'),
+      says('trail_buddy', `Here it is again: ${TRACKING_URL}`),
+    )
+    await agent.turn("Where's my order? jane@example.com, #W002")
+
+    const result = await agent.turn('can you send the tracking link again?')
+
+    expect(result.reply).toBe(`Here it is again: ${TRACKING_URL}`)
+    expect(requests).toHaveLength(3)
+  })
+
+  it('rejects that same link when no tool has returned it', async () => {
+    const { agent, requests } = setup(says('trail_buddy', `Track it here: ${TRACKING_URL}`), says('trail_buddy', 'I need your email and order number first.'))
+
+    const result = await agent.turn('send me a tracking link')
+
+    expect(result.reply).toBe('I need your email and order number first.')
     expect(requests).toHaveLength(2)
   })
 })

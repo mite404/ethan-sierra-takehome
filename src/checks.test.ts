@@ -1,0 +1,151 @@
+import { checkReply } from './checks'
+import { newTurn } from './tool'
+import { createEarlyRisers } from './tools/earlyRisers'
+import { createLookupOrder } from './tools/lookupOrder'
+import { createSearchProducts } from './tools/searchProducts'
+
+// The rules come from docs/TICKETS.md ticket 8 and the calm_direct prompt in docs/TONE.md.
+// Tool results are produced by the real tools, so a check that reads a result is tested
+// against the shape the tools really return.
+
+type Mood = Parameters<typeof checkReply>[0]['mood']
+
+// John's order #W001: delivered, holds the Backpack and the Energy Drink, and its result
+// also carries two pairings to sell, the Protein Bars and the Skis.
+const ORDER_RESULT = newTurn([createLookupOrder()]).dispatch(
+  'lookup_order',
+  JSON.stringify({ email: 'john.doe@example.com', orderNumber: '#W001' }),
+)
+const TRACKING_URL = 'https://tools.usps.com/go/TrackConfirmAction?tLabels=TRK123456789'
+
+// A search for "jetpack": the one match is the Jetpack, and the result also carries a
+// pairing to sell, the Hairbrush.
+const SEARCH_RESULT = newTurn([createSearchProducts()]).dispatch(
+  'search_products',
+  JSON.stringify({ query: 'jetpack', tags: [], intent: 'specific' }),
+)
+
+// A code issued at 8:30 AM Pacific.
+const PROMO_RESULT = newTurn([createEarlyRisers(() => new Date('2026-07-15T15:30:00Z'))]).dispatch('issue_early_risers_code', '{}')
+const ISSUED_CODE: string = JSON.parse(PROMO_RESULT).facts.code
+
+// (mood, reply text, tool results so far this session) → the problems found, none when it passes
+const problems = (mood: Mood, reply: string, toolResults: string[] = []) => checkReply({ mood, reply }, toolResults)
+
+describe('a reply that breaks no rule', () => {
+  it('has no problems', () => {
+    expect(problems('trail_buddy', 'Your order is delivered! Onward into the unknown! 🏔️', [ORDER_RESULT])).toEqual([])
+  })
+})
+
+describe('any mood: no prices', () => {
+  it.each(['That pack is $49.99.', 'It runs about $50', 'Only $ 5 more.'])('rejects a dollar amount: %j', (reply) => {
+    expect(problems('trail_buddy', reply)).toEqual([expect.stringMatching(/price/i)])
+  })
+
+  it.each(['The catalog has no prices, so I cannot quote one.', 'The code takes 10% off.'])('accepts %j', (reply) => {
+    expect(problems('trail_buddy', reply)).toEqual([])
+  })
+})
+
+describe('any mood: a link must come from a tool result', () => {
+  it('rejects a link no tool returned', () => {
+    expect(problems('trail_buddy', 'Track it at https://sierra-outfitters.example/track/W001', [ORDER_RESULT])).toEqual([
+      expect.stringMatching(/link/i),
+    ])
+  })
+
+  it('rejects a link that only starts like one a tool returned', () => {
+    expect(problems('trail_buddy', `Track it at ${TRACKING_URL}999`, [ORDER_RESULT])).toEqual([expect.stringMatching(/link/i)])
+  })
+
+  it.each([`Track it here: ${TRACKING_URL}`, `Here is the link: ${TRACKING_URL}.`, `Your link (${TRACKING_URL}) is ready.`])(
+    'accepts the link a tool returned, whatever punctuation follows it: %j',
+    (reply) => {
+      expect(problems('trail_buddy', reply, [ORDER_RESULT])).toEqual([])
+    },
+  )
+})
+
+describe('any mood: a discount code must come from a tool result', () => {
+  // RISER10-0000 can never be issued: real codes leave out the digit 0.
+  it.each(['Use SAVE20NOW at checkout.', 'Try EARLY10 for a discount.', 'Your code is RISER10-0000.'])(
+    'rejects a code no tool issued: %j',
+    (reply) => {
+      expect(problems('trail_buddy', reply, [PROMO_RESULT])).toEqual([expect.stringMatching(/code/i)])
+    },
+  )
+
+  it('accepts the code the promo tool issued', () => {
+    expect(problems('trail_buddy', `Here it is:\n${ISSUED_CODE}\nThat is 10% off.`, [PROMO_RESULT])).toEqual([])
+  })
+
+  it('does not mistake an order number or a SKU from a tool result for a made-up code', () => {
+    expect(problems('trail_buddy', 'Order #W001 holds item SOBP001.', [ORDER_RESULT])).toEqual([])
+  })
+})
+
+describe('calm_direct: the voice is turned down', () => {
+  it('rejects an exclamation mark, which the other moods allow', () => {
+    const reply = "I'm sorry about that. Your order is delivered!"
+
+    expect(problems('calm_direct', reply)).toEqual([expect.stringMatching(/exclamation/i)])
+    expect(problems('trail_buddy', reply)).toEqual([])
+  })
+
+  it('rejects an emoji, which the other moods allow', () => {
+    const reply = "I'm sorry about that. Your order is delivered. 🏔️"
+
+    expect(problems('calm_direct', reply)).toEqual([expect.stringMatching(/emoji/i)])
+    expect(problems('patient_guide', reply)).toEqual([])
+  })
+
+  it('reports every problem at once, so one retry can fix them all', () => {
+    expect(problems('calm_direct', 'So sorry! 🏔️')).toHaveLength(2)
+  })
+})
+
+describe('calm_direct: only products on the order or that the customer searched for', () => {
+  it('accepts a product that is on the customer\'s order', () => {
+    const reply = "I'm sorry for the trouble. Your Backcountry Blaze Backpack and Beth's Caffeinated Energy Drink were delivered."
+
+    expect(problems('calm_direct', reply, [ORDER_RESULT])).toEqual([])
+  })
+
+  it('rejects a pairing, though it is in the same tool result as the order', () => {
+    const reply = "I'm sorry for the trouble. Zack's Bulk Up Protein Bars would go well with your order."
+
+    expect(problems('calm_direct', reply, [ORDER_RESULT])).toEqual([expect.stringContaining('Bulk Up Protein Bars')])
+  })
+
+  it.each(["Ishmeet's Jetpack", 'the Jetpack', 'a jetpack'])('rejects a catalog product however it is written: %j', (name) => {
+    expect(problems('calm_direct', `I'm sorry for the trouble. Have a look at ${name}.`, [ORDER_RESULT])).toEqual([
+      expect.stringContaining('Jetpack'),
+    ])
+  })
+
+  // An upset customer who asks "do you have a jetpack or not?" must be able to get an answer.
+  it('accepts a product a search returned as a match', () => {
+    expect(problems('calm_direct', "I'm sorry for the runaround. Yes, we carry Ishmeet's Jetpack.", [SEARCH_RESULT])).toEqual([])
+  })
+
+  it('still accepts it in a later turn, when the search is further back in the session', () => {
+    expect(problems('calm_direct', "I'm sorry. The Jetpack is in stock.", [SEARCH_RESULT, ORDER_RESULT])).toEqual([])
+  })
+
+  it('rejects the pairing that came with the search, because that is a product to sell', () => {
+    const reply = "I'm sorry for the runaround. Yes, we carry the Jetpack, and the Infinity Pro Hairbrush pairs well."
+
+    expect(problems('calm_direct', reply, [SEARCH_RESULT])).toEqual([expect.stringContaining('Infinity Pro Hairbrush')])
+  })
+
+  it('rejects any product when nothing has been looked up or searched', () => {
+    expect(problems('calm_direct', "I'm sorry. The Backcountry Blaze Backpack is a solid choice.")).toEqual([
+      expect.stringContaining('Backcountry Blaze Backpack'),
+    ])
+  })
+
+  it('lets the other moods name any product', () => {
+    expect(problems('trail_buddy', "Ishmeet's Jetpack is a fine way to skip the trailhead.")).toEqual([])
+  })
+})
