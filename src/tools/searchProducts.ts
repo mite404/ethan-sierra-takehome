@@ -49,17 +49,22 @@ const withJoinedPairs = (query: string) => {
 // (query, tags) → the best matches: most query hits first, then tagged products, then catalog order.
 // A product matches when the query hits it or it carries one of the tags. The model guesses
 // the tags from the customer's words, so a tag can add a product or move it up, and it
-// never removes one the query names (ADR 40).
+// never removes one the query names (ADR 40). When the query has words and none of them
+// hits any product, nothing matches: the customer named something the store does not
+// sell, and a guessed tag must not answer that with unrelated products (ADR 46).
 // ponytail: keyword match with naive suffix stripping, no synonyms ("bag" misses the Backpack). Upgrade to embeddings.
 function rankProducts(query: string, tags: string[]): Product[] {
   const queryWords = [...wordsIn(withJoinedPairs(query))]
   const querySkus = new Set(query.toUpperCase().match(/[A-Z0-9]+/g) ?? []) // a SKU matches whole, ignoring case
 
-  return INDEX.map(({ product, words }) => ({
+  const scored = INDEX.map(({ product, words }) => ({
     product,
     hits: queryWords.filter((w) => words.has(w)).length + (querySkus.has(product.SKU) ? 1 : 0),
     tagged: product.Tags.some((t) => tags.includes(t)),
   }))
+  if (queryWords.length > 0 && scored.every(({ hits }) => hits === 0)) return []
+
+  return scored
     .filter(({ hits, tagged }) => hits > 0 || tagged)
     .sort((a, b) => b.hits - a.hits || Number(b.tagged) - Number(a.tagged)) // stable sort, so ties keep catalog order
     .slice(0, MAX_MATCHES)
