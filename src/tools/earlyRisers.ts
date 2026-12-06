@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { z } from 'zod'
 import { EARLY_RISERS_PLAYS } from '../plays'
+import { newSession, type Session } from '../session'
 import { defineTool } from '../tool'
 
 // The whole promotion. The window is start hour inclusive, end hour exclusive, in `timeZone`.
@@ -67,10 +68,13 @@ function defaultClock(): () => Date {
 /**
  * Makes the `issue_early_risers_code` tool for one session. Call it once per session: the
  * tool holds the code that session was issued, so asking again returns the same one.
+ * Each code it issues is also written to `session.issuedCodes`, with the verified email if
+ * the customer has looked up an order. That email never goes into the tool's result.
  * @param now The clock. Tests pass a stopped one; left out, it is `SCOUT_NOW` or the real clock.
+ * @param session The chat's shared state. Left out, the tool gets one of its own.
  * @throws If no clock is passed and `SCOUT_NOW` is set to something that is not a date.
  */
-export function createEarlyRisers(now: () => Date = defaultClock()) {
+export function createEarlyRisers(now: () => Date = defaultClock(), session: Session = newSession()) {
   let issued: string | null = null // this session's code, kept after the window closes
   const window = windowLabel(PROMO) // Promo → '8:00 to 10:00 AM Pacific Time'
 
@@ -82,7 +86,11 @@ export function createEarlyRisers(now: () => Date = defaultClock()) {
     schema: z.strictObject({}),
     run: () => {
       const instant = now() // one reading, so the window check and the label agree
-      if (issued === null && isOpen(PROMO, instant)) issued = newCode(PROMO)
+      if (issued === null && isOpen(PROMO, instant)) {
+        issued = newCode(PROMO)
+        // The email is whoever is verified at this moment; a later order lookup does not fill it in.
+        session.issuedCodes.push({ code: issued, issuedAt: instant.toISOString(), email: session.verifiedEmail })
+      }
 
       const facts = { code: issued, percentOff: PROMO.percentOff, window, nowPacific: clockLabel(PROMO, instant) }
       return { facts, plays: [issued === null ? EARLY_RISERS_PLAYS.invite_back : EARLY_RISERS_PLAYS.celebrate_code] }

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { CATALOG, ORDERS, type Order, type Product } from '../data'
 import { orderPlays, pairingsFor, REFUSAL_PLAYS } from '../plays'
+import { newSession, type Session } from '../session'
 import { defineTool } from '../tool'
 
 const MAX_REFUSALS = 3
@@ -35,10 +36,11 @@ function orderFacts(order: Order) {
 
 /**
  * Makes the `lookup_order` tool for one session. Call it once per session: the tool holds
- * that session's verified email and refusal count, which the model can neither read nor set.
+ * that session's refusal count and writes its verified email to `session`. The model can
+ * neither read nor set either.
+ * @param session The chat's shared state. Left out, the tool gets one of its own.
  */
-export function createLookupOrder() {
-  let verifiedEmail: string | null = null // set by the first successful lookup
+export function createLookupOrder(session: Session = newSession()) {
   // ponytail: in-memory counter, resets when the CLI restarts. The real control is a rate limit at the order API.
   let refusals = 0
 
@@ -65,14 +67,14 @@ export function createLookupOrder() {
       if (refusals >= MAX_REFUSALS) return { facts: null, plays: [REFUSAL_PLAYS.too_many_attempts] }
 
       const email = normalizeEmail(args.email)
-      if (verifiedEmail !== null && email !== verifiedEmail) return refuse('different_customer')
+      if (session.verifiedEmail !== null && email !== session.verifiedEmail) return refuse('different_customer')
 
       // Email and order number must match the same record.
       const orderNumber = normalizeOrderNumber(args.orderNumber)
       const order = ORDERS.find((o) => normalizeEmail(o.Email) === email && o.OrderNumber === orderNumber)
       if (!order) return refuse('recheck_details')
 
-      verifiedEmail = email
+      session.verifiedEmail = email // the first successful lookup binds the session
       const facts = orderFacts(order) // Order → facts
       return { facts, plays: orderPlays(facts) } // facts → plays
     },
