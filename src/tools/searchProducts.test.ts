@@ -111,6 +111,14 @@ describe('matching the query', () => {
     expect(search(query, 'specific').skus).toEqual([PROTEIN_BARS])
   })
 
+  // "for" is in three product descriptions and "the" in most of them, so without this a
+  // longer question about something the store does not sell returns unrelated products.
+  it('ignores filler words such as "for" and "the", so they never make a match on their own', () => {
+    expect(search('tent for camping', 'specific').skus).toEqual([])
+    expect(search('the', 'browsing').skus).toEqual([])
+    expect(search('something for the trail with you', 'browsing').skus).toEqual(search('trail', 'browsing').skus)
+  })
+
   it('never matches a SKU that is only similar to a catalog SKU', () => {
     // SOBN008 is on an order but not in the catalog. It is one prefix away from SOSV008.
     expect(search('SOBN008', 'specific').skus).toEqual([])
