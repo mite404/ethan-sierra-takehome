@@ -80,7 +80,7 @@ export const EARLY_RISERS_PLAYS = {
   },
   invite_back: {
     play: 'invite_back',
-    hint: 'Say the promotion runs 8:00 to 10:00 AM Pacific Time and give the current Pacific time. Invite them back. Give no code.',
+    hint: 'Say the promotion runs during `window` and that it is `nowPacific` now. Invite them back. Give no code.',
   },
 } satisfies Record<string, Play>
 

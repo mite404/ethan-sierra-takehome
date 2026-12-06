@@ -7,9 +7,6 @@ import { defineTool } from '../tool'
 const PROMO = { codeWord: 'RISER', percentOff: 10, timeZone: 'America/Los_Angeles', startHour: 8, endHour: 10 }
 type Promo = typeof PROMO
 
-// ponytail: the label says AM, so it is right only while both hours are before noon.
-const WINDOW_LABEL = `${PROMO.startHour}:00 to ${PROMO.endHour}:00 AM Pacific Time`
-
 // Leaves out I, O, 0, and 1, which are easy to misread when typed at checkout.
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const CODE_SUFFIX_LENGTH = 4
@@ -27,10 +24,27 @@ function isOpen(promo: Promo, now: Date): boolean {
   return hour >= promo.startHour && hour < promo.endHour
 }
 
-// Date → '7:59 AM', built by hand so the spacing does not depend on the Node version
+// (19, 5) → { time: '7:05', half: 'PM' }. One helper writes every time the customer sees.
+function twelveHour(hour: number, minute = 0) {
+  return { time: `${hour % 12 || 12}:${String(minute).padStart(2, '0')}`, half: hour < 12 ? 'AM' : 'PM' }
+}
+
+// Date → '7:59 AM'
 function clockLabel(promo: Promo, now: Date): string {
   const { hour, minute } = wallClock(promo, now)
-  return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`
+  const { time, half } = twelveHour(hour, minute)
+  return `${time} ${half}`
+}
+
+// Promo → '8:00 to 10:00 AM Pacific Time'. AM or PM is written once when both ends share it,
+// and the zone's name comes from `timeZone`, so changing PROMO changes this text with it.
+function windowLabel(promo: Promo): string {
+  const start = twelveHour(promo.startHour)
+  const end = twelveHour(promo.endHour)
+  const zone = new Intl.DateTimeFormat('en-US', { timeZone: promo.timeZone, timeZoneName: 'longGeneric' })
+    .formatToParts()
+    .find((p) => p.type === 'timeZoneName')?.value
+  return `${start.time}${start.half === end.half ? '' : ` ${start.half}`} to ${end.time} ${end.half} ${zone}`
 }
 
 // → 'RISER10-K7QM'
@@ -58,18 +72,19 @@ function defaultClock(): () => Date {
  */
 export function createEarlyRisers(now: () => Date = defaultClock()) {
   let issued: string | null = null // this session's code, kept after the window closes
+  const window = windowLabel(PROMO) // Promo → '8:00 to 10:00 AM Pacific Time'
 
   return defineTool({
     name: 'issue_early_risers_code',
     description:
-      "Issues the customer's 10% Early Risers discount code. It works only from 8:00 to 10:00 AM Pacific Time; outside those hours it returns the hours and no code. Call it only after the customer asks for the Early Risers Promotion or its discount. Takes no arguments.",
+      `Issues the customer's ${PROMO.percentOff}% Early Risers discount code. It works only from ${window}; outside those hours it returns the hours and no code. Call it only after the customer asks for the Early Risers Promotion or its discount. Takes no arguments.`,
     status: 'checking the clock...',
     schema: z.strictObject({}),
     run: () => {
       const instant = now() // one reading, so the window check and the label agree
       if (issued === null && isOpen(PROMO, instant)) issued = newCode(PROMO)
 
-      const facts = { code: issued, percentOff: PROMO.percentOff, window: WINDOW_LABEL, nowPacific: clockLabel(PROMO, instant) }
+      const facts = { code: issued, percentOff: PROMO.percentOff, window, nowPacific: clockLabel(PROMO, instant) }
       return { facts, plays: [issued === null ? EARLY_RISERS_PLAYS.invite_back : EARLY_RISERS_PLAYS.celebrate_code] }
     },
   })
