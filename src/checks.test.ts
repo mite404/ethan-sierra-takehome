@@ -80,6 +80,14 @@ describe('any mood: a discount code must come from a tool result', () => {
     expect(problems('trail_buddy', `Here it is:\n${ISSUED_CODE}\nThat is 10% off.`, [PROMO_RESULT])).toEqual([])
   })
 
+  // The promotion's hours are capitals and digits too, and long enough to look like a code.
+  it.each(['The promotion runs 8-10AM Pacific.', 'It runs 8AM-10AM Pacific.', 'Come back between 8AM-10AM PT.'])(
+    'does not mistake the hours of the promotion for a code: %j',
+    (reply) => {
+      expect(problems('trail_buddy', reply)).toEqual([])
+    },
+  )
+
   it('does not mistake an order number or a SKU from a tool result for a made-up code', () => {
     expect(problems('trail_buddy', 'Order #W001 holds item SOBP001.', [ORDER_RESULT])).toEqual([])
   })
