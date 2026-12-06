@@ -1,3 +1,4 @@
+import { newSession } from '../session'
 import { newTurn } from '../tool'
 import { createLookupOrder } from './lookupOrder'
 
@@ -23,6 +24,24 @@ const ENERGY_DRINK = { sku: 'SOWB004', name: "Beth's Caffeinated Energy Drink" }
 const JETPACK = { sku: 'SOSB006', name: "Ishmeet's Jetpack" }
 const CLOAK = { sku: 'SOSV007', name: "Nishita's Invisibility Cloak" }
 const PROTEIN_BARS = { sku: 'SOSV008', name: "Zack's Bulk Up Protein Bars" }
+
+describe('the session remembers who was verified', () => {
+  it('holds the email after a successful lookup, tidied up', () => {
+    const session = newSession()
+
+    lookup(createLookupOrder(session), '  John.Doe@Example.COM ', '#W001')
+
+    expect(session.verifiedEmail).toBe(JOHN)
+  })
+
+  it('holds no email after a refused lookup', () => {
+    const session = newSession()
+
+    lookup(createLookupOrder(session), JOHN, '#W999')
+
+    expect(session.verifiedEmail).toBeNull()
+  })
+})
 
 describe('a verified order', () => {
   it('returns the status, items, tracking link, and pairings, and nothing else about the customer', () => {

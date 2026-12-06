@@ -1,3 +1,4 @@
+import { newSession } from '../session'
 import { newTurn } from '../tool'
 import { createEarlyRisers } from './earlyRisers'
 
@@ -99,6 +100,55 @@ describe('outside the window', () => {
     now = '2026-07-15T17:30:00Z' // 10:30 AM Pacific
 
     expect(ask(tool).code).toBe(issued)
+  })
+})
+
+describe('every issued code is written down for marketing', () => {
+  // The session is what the tools of one chat share. lookup_order writes the verified email
+  // into it, and this tool adds one line per code it issues. Marketing matches the code used
+  // at checkout against these lines.
+  it('records the code, when it was issued, and the verified customer', () => {
+    const session = newSession()
+    session.verifiedEmail = 'john.doe@example.com'
+
+    const { code } = ask(createEarlyRisers(at(OPEN_SUMMER), session))
+
+    expect(session.issuedCodes).toEqual([{ code, issuedAt: '2026-07-15T15:30:00.000Z', email: 'john.doe@example.com' }])
+  })
+
+  it('records no email when the customer has not looked up an order', () => {
+    const session = newSession()
+
+    const { code } = ask(createEarlyRisers(at(OPEN_SUMMER), session))
+
+    expect(session.issuedCodes).toEqual([{ code, issuedAt: '2026-07-15T15:30:00.000Z', email: null }])
+  })
+
+  it('records one line however many times the customer asks', () => {
+    const session = newSession()
+    const tool = createEarlyRisers(at(OPEN_SUMMER), session)
+
+    ask(tool)
+    ask(tool)
+
+    expect(session.issuedCodes).toHaveLength(1)
+  })
+
+  it('records nothing when no code is issued', () => {
+    const session = newSession()
+
+    ask(createEarlyRisers(at(CLOSED_SUMMER), session))
+
+    expect(session.issuedCodes).toEqual([])
+  })
+
+  it('never shows the email to the model', () => {
+    const session = newSession()
+    session.verifiedEmail = 'john.doe@example.com'
+
+    const text = newTurn([createEarlyRisers(at(OPEN_SUMMER), session)]).dispatch('issue_early_risers_code', '{}')
+
+    expect(text).not.toContain('john.doe')
   })
 })
 
