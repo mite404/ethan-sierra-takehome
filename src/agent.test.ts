@@ -34,8 +34,8 @@ const sends = (content: string | null, finish_reason: 'stop' | 'length' = 'stop'
   choices: [{ finish_reason, message: { content, refusal } }],
 })
 
-// A well-formed reply.
-const says = (mood: string, reply: string) => sends(JSON.stringify({ mood, reply }))
+// A well-formed reply. `feeling` is how the customer sounds, which the model names before the mood.
+const says = (mood: string, reply: string, feeling = 'fine') => sends(JSON.stringify({ feeling, mood, reply }))
 
 // Builds an agent with one stand-in tool and a fake model that plays `script` in order.
 // When the script runs out, the fake repeats its last response.
@@ -78,7 +78,7 @@ describe('one turn', () => {
     ])
   })
 
-  it('asks for strict tools, one tool call at a time, and a { mood, reply } answer', async () => {
+  it('asks for strict tools, one tool call at a time, and a { feeling, mood, reply } answer in that order', async () => {
     const { agent, requests } = setup(says('trail_buddy', 'Hi!'))
 
     await agent.turn('hello')
@@ -91,7 +91,14 @@ describe('one turn', () => {
         type: 'json_schema',
         json_schema: {
           strict: true,
-          schema: { properties: { mood: { enum: ['trail_buddy', 'patient_guide', 'calm_direct'] }, reply: { type: 'string' } } },
+          schema: {
+            properties: {
+              feeling: { enum: ['frustrated', 'unsure', 'fine'] },
+              mood: { enum: ['trail_buddy', 'patient_guide', 'calm_direct'] },
+              reply: { type: 'string' },
+            },
+            required: ['feeling', 'mood', 'reply'], // the model writes them in this order
+          },
         },
       },
     })
@@ -129,7 +136,7 @@ describe('the session', () => {
     expect(requests[1].messages).toEqual([
       { role: 'system', content: SYSTEM_PROMPT },
       { role: 'user', content: 'hello' },
-      expect.objectContaining({ role: 'assistant', content: JSON.stringify({ mood: 'trail_buddy', reply: 'Hi!' }) }),
+      expect.objectContaining({ role: 'assistant', content: JSON.stringify({ feeling: 'fine', mood: 'trail_buddy', reply: 'Hi!' }) }),
       { role: 'user', content: 'what do you sell?' },
     ])
   })
@@ -166,7 +173,9 @@ describe('a reply that cannot be used', () => {
     ['output cut off at the token limit', sends('{"mood":"trail_buddy","reply":"Your ord', 'length'), /cut off/i],
     ['text that is not JSON', sends('Delivered!'), /not valid JSON/i],
     ['a mood that does not exist', says('grumpy', 'No.'), /mood/],
-    ['a missing reply', sends('{"mood":"trail_buddy"}'), /reply/],
+    ['a missing reply', sends('{"feeling":"fine","mood":"trail_buddy"}'), /reply/],
+    ['a missing feeling', sends('{"mood":"trail_buddy","reply":"Hi!"}'), /feeling/],
+    ['a feeling that does not exist', says('trail_buddy', 'Hi!', 'furious'), /feeling/],
   ]
 
   // The wording is in docs/SYSTEM_PROMPT.md section 3.
@@ -201,7 +210,7 @@ describe('a reply that cannot be used', () => {
     expect(requests[2].messages).toEqual([
       { role: 'system', content: SYSTEM_PROMPT },
       { role: 'user', content: 'where is my order?' },
-      expect.objectContaining({ role: 'assistant', content: JSON.stringify({ mood: 'trail_buddy', reply: 'Delivered! 🏔️' }) }),
+      expect.objectContaining({ role: 'assistant', content: JSON.stringify({ feeling: 'fine', mood: 'trail_buddy', reply: 'Delivered! 🏔️' }) }),
       { role: 'user', content: 'thanks' },
     ])
   })
