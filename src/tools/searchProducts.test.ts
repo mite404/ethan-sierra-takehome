@@ -84,6 +84,14 @@ describe('matching the query', () => {
     expect(search(query, 'specific').skus[0]).toBe(sku)
   })
 
+  it.each([
+    ['jet pack', JETPACK],
+    ['back pack', BACKPACK],
+    ['lamp shade', LAMPSHADE],
+  ])('finds a product whose name the customer typed as two words: %j', (query, sku) => {
+    expect(search(query, 'specific').skus[0]).toBe(sku)
+  })
+
   it('ranks by how many query words hit, ahead of catalog order', () => {
     // The Plane comes first in the catalog but hits only "flight". The Jetpack hits both words.
     expect(search('flight jetpack', 'browsing').skus).toEqual([JETPACK, PLANE])
@@ -109,7 +117,7 @@ describe('matching the query', () => {
   })
 })
 
-describe('filtering by tags', () => {
+describe('searching with tags', () => {
   it('returns every product with the tag, even when no query word hits', () => {
     expect(search('', 'browsing', ['Food & Beverage']).skus).toEqual([ENERGY_DRINK, PROTEIN_BARS])
   })
@@ -119,8 +127,20 @@ describe('filtering by tags', () => {
     expect(search('snack', 'browsing', ['Food & Beverage']).skus).toEqual([PROTEIN_BARS, ENERGY_DRINK])
   })
 
-  it('leaves out a product that hits the query but lacks the tag', () => {
-    expect(search('backpack', 'browsing', ['Skis']).skus).toEqual([SKIS])
+  // Seen live on 2026-12-06: asked "do you have a jetpack?", the model searched for "jetpack"
+  // with the tag Outdoor Gear. The Jetpack does not carry that tag, so it was dropped and
+  // Scout said the store had no jetpack.
+  it('still finds a product the query names when the model picks a tag it does not carry', () => {
+    expect(search('jetpack', 'specific', ['Outdoor Gear']).skus[0]).toBe(JETPACK)
+  })
+
+  it('puts a product the query hits ahead of one that only carries the tag', () => {
+    expect(search('backpack', 'browsing', ['Skis']).skus).toEqual([BACKPACK, SKIS])
+  })
+
+  it('moves a tagged product ahead of others that hit the query equally', () => {
+    // Seven products mention "adventure", and the Jetpack is sixth in the catalog.
+    expect(search('adventure', 'browsing', ['Personal Flight']).skus[0]).toBe(JETPACK)
   })
 
   it('rejects a tag that is not in the catalog, without running the search', () => {
