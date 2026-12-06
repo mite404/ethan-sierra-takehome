@@ -395,3 +395,14 @@ frustrated. `turn` still returns `{ mood, reply }`, so the feeling stays inside 
 separate classifier call was tried and dropped, because it read a plain order question as
 frustrated and costs an extra call. Tradeoff: code does not check that the mood matches the
 feeling, so the mapping is only as good as the model following the prompt.
+
+## 43. Only real tool output can vouch for a link or a code
+
+2026-12-06. The reply checks trust only text a tool really produced, which is always `{
+facts, plays }` JSON. A message that corrects a bad tool call repeats what the model typed,
+such as an unknown tool name or argument name, and the checks used to read it as a tool
+result. A model that called a tool named `SAVE20NOW` could then offer `SAVE20NOW` as a code.
+The filter sits inside `checkReply`, so every caller gets it. The alternative was for
+`dispatch` to return whether the tool ran, which changes its return type for one reader.
+Tradeoff: a tool that repeats its arguments in `facts` would reopen the gap, and none of the
+three does.
