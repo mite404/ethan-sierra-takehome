@@ -142,6 +142,16 @@ describe('searching with tags', () => {
     expect(search('jetpack', 'specific', ['Outdoor Gear']).skus[0]).toBe(JETPACK)
   })
 
+  // Seen live on 2026-12-06: asked "do you sell kayaks?", the model searched for "kayak" with
+  // the tags Adventure and Outdoor Gear. No product mentions a kayak, but the tags returned
+  // the Backpack, Skis and Hairbrush, and Scout pitched skis as a water option.
+  it('returns nothing when the query names something no product mentions, whatever the tags', () => {
+    const { skus, playNames } = search('kayak', 'specific', ['Adventure', 'Outdoor Gear'])
+
+    expect(skus).toEqual([])
+    expect(playNames).toEqual(['ask_one_question'])
+  })
+
   it('puts a product the query hits ahead of one that only carries the tag', () => {
     expect(search('backpack', 'browsing', ['Skis']).skus).toEqual([BACKPACK, SKIS])
   })
