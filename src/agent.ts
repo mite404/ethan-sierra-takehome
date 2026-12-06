@@ -105,7 +105,6 @@ export function createAgent(options: {
     async turn(customerMessage: string): Promise<TurnResult> {
       const turn = newTurn(options.tools) // strikes start at zero each turn
       history.push({ role: 'user', content: customerMessage })
-      const afterCustomerMessage = history.length
       let badReplies = 0
       // The rejected reply and the note saying why. Sent with the next model call only, and
       // never added to history, so later turns do not see it.
@@ -138,9 +137,8 @@ export function createAgent(options: {
         ]
       }
 
-      // The turn did not reach a reply. Keep the customer's message and drop this turn's
-      // tool calls, so the next turn starts clean.
-      history.length = afterCustomerMessage
+      // The turn did not reach a reply. Its tool calls and results stay in history, because
+      // the tools remember what they did, such as a counted lookup refusal (ADR 44).
       return { mood: null, reply: FIXED_LINE }
     },
   }
