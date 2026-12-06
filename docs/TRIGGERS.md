@@ -81,7 +81,9 @@ pairings and no offer.
 
 ## search_products
 
-Arguments: `query`, `tags` (limited to the catalog's real tags), and `intent`.
+Arguments: `query`, `tags` (limited to the catalog's real tags), and `intent`. A product
+matches when the query hits it or it carries one of the tags. Query hits rank first, so a
+tag can add a product or move it up and never removes one the query names.
 
 Facts: `intent` (`browsing` or `specific`), `matches` (up to three products, each with
 name, SKU, description, tags, inventory, and a flavour), and `pairing` (one product, or

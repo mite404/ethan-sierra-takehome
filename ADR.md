@@ -168,11 +168,11 @@ code. The model name is one constant, since OpenAI lists a 2027-01-14 shutdown d
 then ranks by keyword hits. Keywords and catalog words get naive suffix stripping first
 (`ing`, `es`, `s`, `e`, not the Porter algorithm), so "hike" matches "Hiking". A search with
 no hit returns the `ask_one_question` play, so the customer gets a clarifying question, not
-a wrong product.
-Tradeoff: it misses synonyms ("bag"), related roots ("flying" and "flight"), and
-words inside words ("lamp" in "Lampshade"). The model's tag choice and the question cover
-those. Returning the whole catalog would be more forgiving at ten products but does not
-scale. The ranking is one function to swap for Porter2 stemming or embeddings.
+a wrong product. Tradeoff: it misses synonyms ("bag"), related roots ("flying" and
+"flight"), and words inside words ("lamp" in "Lampshade"). The model's tag choice and the
+question cover those. Returning the whole catalog would be more forgiving at ten products
+but does not scale. The ranking is one function to swap for Porter2 stemming or embeddings.
+Entry 40 changed the first step: tags no longer filter.
 
 ## 24. A turn is capped at eight model calls
 
@@ -347,3 +347,19 @@ it in every search result, and five short prompts are cheap to hold in the syste
 `src/prompts.test.ts` reads `SYSTEM_PROMPT.md` and `TONE.md` and fails when the text sent to
 the model differs from them, so the documents stay the audited source. Tradeoff: every
 request carries all five flavour prompts, including turns with no product in them.
+
+## 40. A tag boosts a product in search and never filters one out
+
+2026-12-06. In the first live run a customer asked for a jetpack and Scout said the store
+had none. The model had searched for "jetpack" with the tag `Outdoor Gear`, the Jetpack is
+tagged `Personal Flight`, and tags were a hard filter, so the product the customer named was
+removed. The model picks tags by guessing from the customer's words before it sees any
+product, and Sierra's tags are loose, so a guessed tag cannot be trusted to exclude. A
+product now matches when the query hits it or it carries one of the tags. Query hits rank
+first, and among equal hits a tagged product comes ahead. This trades precision for recall:
+a search can return a tagged product the customer did not ask for, placed after the ones
+they did, and it no longer hides a product we sell. A hard filter stays right for a tag the
+shopper picks themselves, such as a category checkbox, which this chat does not have. The
+same run of checks showed "jet pack" and "back pack" found nothing, because the search
+compares whole words, so each pair of neighbouring query words is also tried joined.
+Tradeoff: a joined pair can match by accident, which ten products make unlikely.

@@ -112,8 +112,11 @@ no order data; and the fourth lookup after three refusals is refused even when v
 
 - Arguments: `query` (keywords), `tags` (a list limited to the catalog's real tags, may be
   empty), and `intent`.
-- When `tags` is not empty, keep only products that carry at least one of them. Each of
-  those is a match even when no query word hits; the query then only ranks them.
+- A product matches when a query word hits it or it carries one of the `tags`. Query hits
+  rank first, a tagged product comes ahead of an untagged one with the same hits, and a
+  tag never removes a product the query names (ADR entry 40).
+- Each pair of neighbouring query words is also tried joined, so "jet pack" finds the
+  Jetpack.
 - Match each query word of three letters or more against name, tags, and description,
   after stripping the endings `ing`, `es`, `s`, and `e` from both sides, so "hike" matches
   "Hiking". A word that would shrink below three letters is kept whole. Rank by number of
