@@ -97,6 +97,20 @@ describe('any mood: a discount code must come from a tool result', () => {
     },
   )
 
+  // Seen live on 2026-12-06: asked "do you have SOBP009 in stock?", Scout's first reply repeated
+  // the item number in 17 of 18 runs and was rejected. Our SKUs are SO, two letters, three
+  // digits, and a promo code can never have that shape.
+  it.each(["I couldn't find SOBP009 in the catalog.", 'There is no item SOXX123 here.'])(
+    'does not mistake an item number no tool returned for a code: %j',
+    (reply) => {
+      expect(problems('trail_buddy', reply)).toEqual([])
+    },
+  )
+
+  it('still rejects a made-up code that only starts like an item number', () => {
+    expect(problems('trail_buddy', 'Use SOBP0099 or SOSAVE20 at checkout.')).toHaveLength(2)
+  })
+
   it('does not mistake an order number or a SKU from a tool result for a made-up code', () => {
     expect(problems('trail_buddy', 'Order #W001 holds item SOBP001.', [ORDER_RESULT])).toEqual([])
   })
