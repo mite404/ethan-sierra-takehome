@@ -1,0 +1,187 @@
+import { z } from 'zod'
+import { createAgent } from './agent'
+import { defineTool } from './tool'
+
+// The loop is tested offline with a fake model: a function that hands back scripted
+// responses and keeps every request it was sent. Response shapes are the ones seen in the
+// live probe (docs/PRD.md section 5). The fixed line is copied from docs/SYSTEM_PROMPT.md
+// section 4.
+
+type Model = Parameters<typeof createAgent>[0]['model']
+type ModelRequest = Parameters<Model>[0]
+type ModelResponse = Awaited<ReturnType<Model>>
+
+const FIXED_LINE = 'Sorry, I hit a snag putting that answer together. Could you ask me once more?'
+const SYSTEM_PROMPT = 'You are Scout.'
+const MAX_MODEL_CALLS = 8 // ADR entry 24
+
+const GOOD_ARGS = { email: 'jane@example.com', orderNumber: '#W002' }
+const LOOKUP_RESULT = { facts: { status: 'delivered' }, plays: [{ play: 'share_tracking', hint: 'Give the link.' }] }
+
+// A response where the model asks for a tool. `content` is any text it sent alongside.
+const callsTool = (name: string, args: object, content: string | null = null): ModelResponse => ({
+  choices: [
+    {
+      finish_reason: 'tool_calls',
+      message: { content, refusal: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name, arguments: JSON.stringify(args) } }] },
+    },
+  ],
+})
+
+// A response with no tool call. `content` is sent as written, so it can be broken on purpose.
+const sends = (content: string | null, finish_reason: 'stop' | 'length' = 'stop', refusal: string | null = null): ModelResponse => ({
+  choices: [{ finish_reason, message: { content, refusal } }],
+})
+
+// A well-formed reply.
+const says = (mood: string, reply: string) => sends(JSON.stringify({ mood, reply }))
+
+// Builds an agent with one stand-in tool and a fake model that plays `script` in order.
+// When the script runs out, the fake repeats its last response.
+function setup(...script: ModelResponse[]) {
+  const lookupRun = jest.fn(() => LOOKUP_RESULT)
+  const lookup = defineTool({
+    name: 'lookup_order',
+    description: 'Looks up one order.',
+    status: 'checking your order...',
+    schema: z.strictObject({ email: z.string(), orderNumber: z.string() }),
+    run: lookupRun,
+  })
+
+  const requests: ModelRequest[] = []
+  const model: Model = (request) => {
+    requests.push(structuredClone(request)) // a copy, because the loop keeps adding to its history
+    return Promise.resolve(script[Math.min(requests.length, script.length) - 1])
+  }
+
+  return { agent: createAgent({ model, tools: [lookup], systemPrompt: SYSTEM_PROMPT }), requests, script, lookupRun }
+}
+
+describe('one turn', () => {
+  it('runs the tool the model asks for, sends the result back, and returns the reply', async () => {
+    const { agent, requests, lookupRun } = setup(callsTool('lookup_order', GOOD_ARGS), says('trail_buddy', 'Delivered! 🏔️'))
+
+    const result = await agent.turn("Where's my order? jane@example.com, #W002")
+
+    expect(result).toEqual({ mood: 'trail_buddy', reply: 'Delivered! 🏔️' })
+    expect(lookupRun).toHaveBeenCalledWith(GOOD_ARGS)
+    expect(requests).toHaveLength(2)
+    expect(requests[1].messages).toEqual([
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: "Where's my order? jane@example.com, #W002" },
+      expect.objectContaining({
+        role: 'assistant',
+        tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'lookup_order', arguments: JSON.stringify(GOOD_ARGS) } }],
+      }),
+      { role: 'tool', tool_call_id: 'call_1', content: JSON.stringify(LOOKUP_RESULT) },
+    ])
+  })
+
+  it('asks for strict tools, one tool call at a time, and a { mood, reply } answer', async () => {
+    const { agent, requests } = setup(says('trail_buddy', 'Hi!'))
+
+    await agent.turn('hello')
+
+    expect(requests[0]).toMatchObject({
+      model: 'gpt-4.1-mini',
+      parallel_tool_calls: false,
+      tools: [{ type: 'function', function: { name: 'lookup_order', strict: true } }],
+      response_format: {
+        type: 'json_schema',
+        json_schema: {
+          strict: true,
+          schema: { properties: { mood: { enum: ['trail_buddy', 'patient_guide', 'calm_direct'] }, reply: { type: 'string' } } },
+        },
+      },
+    })
+  })
+
+  it('lets a tool call win: text sent alongside a tool call is never the reply', async () => {
+    const waiting = JSON.stringify({ mood: 'trail_buddy', reply: 'Let me check on that!' })
+    const { agent, lookupRun } = setup(callsTool('lookup_order', GOOD_ARGS, waiting), says('trail_buddy', 'Delivered! 🏔️'))
+
+    const result = await agent.turn("Where's my order? jane@example.com, #W002")
+
+    expect(result.reply).toBe('Delivered! 🏔️')
+    expect(lookupRun).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops offering a tool for the rest of the turn after two calls with unknown arguments', async () => {
+    const badCall = callsTool('lookup_order', { ...GOOD_ARGS, coupon: 'X' })
+    const { agent, requests } = setup(badCall, badCall, says('calm_direct', 'I could not complete that step.'), says('trail_buddy', 'Hi!'))
+
+    await agent.turn('look up my order')
+    await agent.turn('hello')
+
+    expect(requests[2].tools ?? []).toEqual([]) // third model call of the first turn
+    expect(requests[3].tools).toHaveLength(1) // the next turn starts with every tool
+  })
+})
+
+describe('the session', () => {
+  it('sends the whole conversation so far on every model call', async () => {
+    const { agent, requests } = setup(says('trail_buddy', 'Hi!'), says('patient_guide', 'Plenty. What are you after?'))
+
+    await agent.turn('hello')
+    await agent.turn('what do you sell?')
+
+    expect(requests[1].messages).toEqual([
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: 'hello' },
+      expect.objectContaining({ role: 'assistant', content: JSON.stringify({ mood: 'trail_buddy', reply: 'Hi!' }) }),
+      { role: 'user', content: 'what do you sell?' },
+    ])
+  })
+})
+
+describe('a turn that never reaches a reply', () => {
+  it('stops after eight model calls and returns the fixed line', async () => {
+    const { agent, requests } = setup(callsTool('lookup_order', GOOD_ARGS)) // the model asks for the tool forever
+
+    const result = await agent.turn('where is my order?')
+
+    expect(result).toEqual({ mood: null, reply: FIXED_LINE })
+    expect(requests).toHaveLength(MAX_MODEL_CALLS)
+  })
+
+  it("keeps the customer's message and drops the unfinished tool calls, so the next turn starts clean", async () => {
+    const { agent, requests, script } = setup(callsTool('lookup_order', GOOD_ARGS))
+    await agent.turn('where is my order?')
+    script.push(says('trail_buddy', 'Back on the trail.'))
+
+    const result = await agent.turn('hello again')
+
+    const messages = requests[MAX_MODEL_CALLS].messages // the first model call of the second turn
+    expect(result.reply).toBe('Back on the trail.')
+    expect(messages.filter((m) => m.role === 'user').map((m) => m.content)).toEqual(['where is my order?', 'hello again'])
+    expect(messages.some((m) => m.role === 'tool' || 'tool_calls' in m)).toBe(false)
+  })
+})
+
+describe('a reply that cannot be used', () => {
+  const broken: [string, ModelResponse][] = [
+    ['a refusal', sends(null, 'stop', "I'm sorry, I can't help with that.")],
+    ['output cut off at the token limit', sends('{"mood":"trail_buddy","reply":"Your ord', 'length')],
+    ['text that is not JSON', sends('Delivered!')],
+    ['a mood that does not exist', says('grumpy', 'No.')],
+    ['a missing reply', sends('{"mood":"trail_buddy"}')],
+  ]
+
+  it.each(broken)('%s: asks the model once more and uses a good second answer', async (_name, bad) => {
+    const { agent, requests } = setup(bad, says('trail_buddy', 'Delivered! 🏔️'))
+
+    const result = await agent.turn('where is my order?')
+
+    expect(result).toEqual({ mood: 'trail_buddy', reply: 'Delivered! 🏔️' })
+    expect(requests).toHaveLength(2)
+  })
+
+  it.each(broken)('%s, twice: returns the fixed line and stops asking', async (_name, bad) => {
+    const { agent, requests } = setup(bad)
+
+    const result = await agent.turn('where is my order?')
+
+    expect(result).toEqual({ mood: null, reply: FIXED_LINE })
+    expect(requests).toHaveLength(2)
+  })
+})
