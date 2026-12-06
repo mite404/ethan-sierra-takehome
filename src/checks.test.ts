@@ -76,6 +76,15 @@ describe('any mood: a discount code must come from a tool result', () => {
     },
   )
 
+  // Seen live on 2026-12-06: told only that a code was not issued, the model repeated the same
+  // word in its rewrite, and the customer got the apology response in 16 of 18 runs. Told what
+  // to do instead, it recovered in 18 of 18.
+  it('tells the model what to do instead, not only what was wrong', () => {
+    expect(problems('trail_buddy', "I can't check SUMMER2026 for you.")).toEqual([
+      'it contains SUMMER2026, which reads as a discount code and did not come from issue_early_risers_code. Do not invent a code or repeat one the customer typed; call it "that code" or "that item number". Only show a code that issue_early_risers_code returned',
+    ])
+  })
+
   it('accepts the code the promo tool issued', () => {
     expect(problems('trail_buddy', `Here it is:\n${ISSUED_CODE}\nThat is 10% off.`, [PROMO_RESULT])).toEqual([])
   })
