@@ -308,3 +308,12 @@ test checks the email stays out of the promo tool's result. Tradeoff: the tools 
 longer fully sealed from each other, the email is the one verified at the moment of issue,
 so a customer who looks up an order afterwards is recorded as `null`, and the list lives in
 memory until the CLI ticket prints it.
+
+## 37. The model client is one function, and the real one is plain `fetch`
+
+2026-12-06. The agent loop takes the model as one function: a Chat Completions request in, a
+response out. The CLI passes a function that makes one `fetch` call to OpenAI, and tests
+pass a fake that plays scripted responses. No OpenAI package and no AI SDK is installed. The
+loop reads four fields of the response, so it declares those few types itself, and the
+request is plain JSON the reader can see in full. Tradeoff: no typed error classes or
+built-in retries, so the CLI turns a failed request into its own clear message.

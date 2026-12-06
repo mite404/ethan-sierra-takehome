@@ -187,7 +187,12 @@ time and a date in standard time, and two sessions get different codes.
 - A capped turn keeps the customer's message in history and drops its unfinished tool
   calls, so the next turn starts clean.
 - Handle a refusal and `finish_reason: "length"` (ADR entry 20).
-- The model client is passed in, so specs use a fake.
+- The model client is passed in as one function, request in and response out, so specs
+  use a fake. `createAgent({ model, tools, systemPrompt })` returns `turn(message)`, which
+  resolves to `{ mood, reply }`. The fixed line has `mood: null`.
+- No SDK: the loop needs no OpenAI package, and the real client is plain `fetch`
+  (ADR entry 37, ticket 9).
+- The reply schema lives in `src/agent.ts` until ticket 7 moves it to `src/prompts.ts`.
 
 **Done when:** the probe passes live, and offline specs with a fake model cover a tool
 call then a reply, a response that carries both a tool call and reply text, the step
@@ -232,6 +237,8 @@ check shows an angry message with no tool call still returns `calm_direct`.
   when output is not a terminal (ADR entry 32).
 - `--trace` prints each tool call, its plays, the mood, and any failed check, to
   stderr.
+- The model client is one `fetch` call to Chat Completions, passed to `createAgent`
+  (ADR entry 37).
 - A missing or rejected API key prints one clear line and exits, with no stack trace.
 - When a tool result carries the `too_many_attempts` play, print Scout's reply, which
   explains what happened, then exit the app (ADR entry 25).
