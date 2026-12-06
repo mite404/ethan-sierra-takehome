@@ -178,3 +178,36 @@ describe('what is not a strike', () => {
     expect(names(turn)).toEqual(['issue_early_risers_code'])
   })
 })
+
+describe('a tool whose own code fails', () => {
+  // Stands in for a tool that calls a real service, which can be down.
+  function makeFailingTool() {
+    const run = jest.fn((): never => {
+      throw new Error('order service timed out')
+    })
+    const tool = defineTool({ name: 'lookup_order', description: 'Looks up one order.', status: 'checking your order...', schema: z.strictObject({}), run })
+    return { tool, run }
+  }
+
+  it('does not crash the turn: the model is told the tool failed, why, and what to tell the customer', () => {
+    const turn = newTurn([makeFailingTool().tool])
+
+    const text = turn.dispatch('lookup_order', '{}')
+
+    expect(text).toMatch(/^lookup_order failed: order service timed out\./)
+    expect(text).toContain("Tell the customer you couldn't complete that step and suggest they ask again.")
+  })
+
+  it('is not offered or run again for the rest of the turn, and is back on the next turn', () => {
+    const { tool, run } = makeFailingTool()
+    const turn = newTurn([tool])
+    turn.dispatch('lookup_order', '{}')
+
+    const again = turn.dispatch('lookup_order', '{}')
+
+    expect(names(turn)).toEqual([])
+    expect(again).toContain('lookup_order is unavailable for the rest of this turn.')
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(names(newTurn([tool]))).toEqual(['lookup_order'])
+  })
+})

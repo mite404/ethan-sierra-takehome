@@ -159,13 +159,51 @@ describe('a turn that never reaches a reply', () => {
 })
 
 describe('a reply that cannot be used', () => {
-  const broken: [string, ModelResponse][] = [
-    ['a refusal', sends(null, 'stop', "I'm sorry, I can't help with that.")],
-    ['output cut off at the token limit', sends('{"mood":"trail_buddy","reply":"Your ord', 'length')],
-    ['text that is not JSON', sends('Delivered!')],
-    ['a mood that does not exist', says('grumpy', 'No.')],
-    ['a missing reply', sends('{"mood":"trail_buddy"}')],
+  // The third column is what the model must be told was wrong.
+  const broken: [string, ModelResponse, RegExp][] = [
+    ['a refusal', sends(null, 'stop', "I'm sorry, I can't help with that."), /refus/i],
+    ['output cut off at the token limit', sends('{"mood":"trail_buddy","reply":"Your ord', 'length'), /cut off/i],
+    ['text that is not JSON', sends('Delivered!'), /not valid JSON/i],
+    ['a mood that does not exist', says('grumpy', 'No.'), /mood/],
+    ['a missing reply', sends('{"mood":"trail_buddy"}'), /reply/],
   ]
+
+  // The wording is in docs/SYSTEM_PROMPT.md section 3.
+  it.each(broken)('%s: tells the model what was wrong when it asks again', async (_name, bad, reason) => {
+    const { agent, requests } = setup(bad, says('trail_buddy', 'Delivered! 🏔️'))
+
+    await agent.turn('where is my order?')
+
+    const messages = requests[1].messages
+    const note = messages[messages.length - 1]
+    expect(note.role).toBe('system')
+    expect(note.content).toMatch(/^That reply was not sent\. Problem: /)
+    expect(note.content).toMatch(reason)
+    expect(note.content).toMatch(/Write the reply again with that fixed\.$/)
+  })
+
+  it('shows the model the reply it is being asked to fix', async () => {
+    const { agent, requests } = setup(sends('Delivered!'), says('trail_buddy', 'Delivered! 🏔️'))
+
+    await agent.turn('where is my order?')
+
+    const messages = requests[1].messages
+    expect(messages[messages.length - 2]).toEqual(expect.objectContaining({ role: 'assistant', content: 'Delivered!' }))
+  })
+
+  it('keeps the bad reply and the note out of later turns', async () => {
+    const { agent, requests } = setup(sends('Delivered!'), says('trail_buddy', 'Delivered! 🏔️'), says('trail_buddy', 'Anytime.'))
+
+    await agent.turn('where is my order?')
+    await agent.turn('thanks')
+
+    expect(requests[2].messages).toEqual([
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: 'where is my order?' },
+      expect.objectContaining({ role: 'assistant', content: JSON.stringify({ mood: 'trail_buddy', reply: 'Delivered! 🏔️' }) }),
+      { role: 'user', content: 'thanks' },
+    ])
+  })
 
   it.each(broken)('%s: asks the model once more and uses a good second answer', async (_name, bad) => {
     const { agent, requests } = setup(bad, says('trail_buddy', 'Delivered! 🏔️'))
