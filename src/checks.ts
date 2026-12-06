@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { CATALOG } from './data'
 import type { replySchema } from './prompts'
 
-type Reply = z.infer<typeof replySchema>
+type Reply = Pick<z.infer<typeof replySchema>, 'mood' | 'reply'> // the parts the checks read
 
 const PRICE = /\$\s?\d/ // '$49.99', '$ 5'
 const LINK = /https?:\/\/\S+/g

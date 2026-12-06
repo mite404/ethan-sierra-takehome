@@ -128,7 +128,8 @@ export function createAgent(options: {
         const judged = judgeReply(choice, toolResults) // Choice → reply, or what is wrong with it
         if ('reply' in judged) {
           history.push({ role: 'assistant', content: choice.message.content })
-          return judged.reply
+          const { mood, reply } = judged.reply // `feeling` only steers the mood, so it stays here
+          return { mood, reply }
         }
         badReplies += 1 // the next pass asks the model once more, and says why
         correction = [
