@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { checkReply } from './checks'
 import { replySchema } from './prompts'
 import { newTurn, toOpenAITool } from './tool'
 
@@ -30,7 +31,10 @@ type Choice = { finish_reason: string; message: { content: string | null; refusa
 type ModelResponse = { choices: Choice[] }
 
 // Sent to the model with a reply it must write again. The wording is in docs/SYSTEM_PROMPT.md section 3.
-const rejectedNote = (problem: string) => `That reply was not sent. Problem: ${problem}. Write the reply again with that fixed.`
+// "in the same mood" stops the model dodging a mood's rule by picking another mood. It is
+// left out when the reply could not be read at all, because the mood may be the broken part.
+const rejectedNote = (problem: string, sameMood: boolean) =>
+  `That reply was not sent. Problem: ${problem}. Write the reply again${sameMood ? ' in the same mood' : ''} with that fixed.`
 
 // What one turn hands back. `mood` is null only for the fixed line.
 type TurnResult = { mood: z.infer<typeof replySchema>['mood'] | null; reply: string }
@@ -54,6 +58,15 @@ function readReply(choice: Choice): { reply: z.infer<typeof replySchema> } | { p
   return { problem: parsed.error.issues.map((i) => `${i.path.join('.') || 'reply'}: ${i.message}`).join('. ') }
 }
 
+// Choice → the reply to send, or the problems that stop it: it could not be read, or it
+// breaks a rule in src/checks.ts. `sameMood` says whether the rewrite must keep its mood.
+function judgeReply(choice: Choice, toolResults: string[]): { reply: z.infer<typeof replySchema> } | { problems: string[]; sameMood: boolean } {
+  const read = readReply(choice) // Choice → reply, or the problem with it
+  if ('problem' in read) return { problems: [read.problem], sameMood: false }
+  const problems = checkReply(read.reply, toolResults) // reply → the rules it breaks
+  return problems.length === 0 ? read : { problems, sameMood: true }
+}
+
 /**
  * Makes Scout for one session. The agent keeps the conversation and resends all of it on
  * every model call.
@@ -68,11 +81,13 @@ export function createAgent(options: {
 }) {
   const system: Message = { role: 'system', content: options.systemPrompt }
   const history: Message[] = [] // everything after the system prompt, across turns
+  const toolResults: string[] = [] // every tool result this session, for the reply checks
 
   return {
     /**
      * Runs one turn: one customer message in, one reply out. Tool calls the model asks for
-     * are run in between. A turn the model cannot finish returns the fixed line.
+     * are run in between. A reply that cannot be read or that breaks a rule in src/checks.ts
+     * is sent back once with the reason. A turn the model cannot finish returns the fixed line.
      * @throws Whatever `options.model` throws, such as a network failure.
      */
     async turn(customerMessage: string): Promise<TurnResult> {
@@ -99,19 +114,20 @@ export function createAgent(options: {
         const call = choice.message.tool_calls?.[0]
         if (call) {
           const result = turn.dispatch(call.function.name, call.function.arguments) // call → { facts, plays } JSON, or a correction
+          toolResults.push(result)
           history.push({ role: 'assistant', content: null, tool_calls: [call] }, { role: 'tool', tool_call_id: call.id, content: result })
           continue
         }
 
-        const read = readReply(choice) // Choice → reply, or the problem with it
-        if ('reply' in read) {
+        const judged = judgeReply(choice, toolResults) // Choice → reply, or what is wrong with it
+        if ('reply' in judged) {
           history.push({ role: 'assistant', content: choice.message.content })
-          return read.reply
+          return judged.reply
         }
         badReplies += 1 // the next pass asks the model once more, and says why
         correction = [
           { role: 'assistant', content: choice.message.content ?? choice.message.refusal ?? '' },
-          { role: 'system', content: rejectedNote(read.problem) },
+          { role: 'system', content: rejectedNote(judged.problems.join(', and '), judged.sameMood) },
         ]
       }
 

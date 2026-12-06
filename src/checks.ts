@@ -1,0 +1,75 @@
+import { z } from 'zod'
+import { CATALOG } from './data'
+import type { replySchema } from './prompts'
+
+type Reply = z.infer<typeof replySchema>
+
+const PRICE = /\$\s?\d/ // '$49.99', '$ 5'
+const LINK = /https?:\/\/\S+/g
+const AFTER_LINK = /[.,;:!?)\]'"]+$/ // punctuation that follows a link and is not part of it
+const CODE_SHAPED = /[A-Z0-9]+(?:-[A-Z0-9]+)*/g // 'RISER10-K7QM', 'SAVE20NOW', and also 'I' and '10'
+const MIN_CODE_LENGTH = 6 // an order number such as W001 is shorter, so it is never taken for a code
+const EMOJI = /\p{Extended_Pictographic}/u
+
+// "Zack's Bulk Up Protein Bars" → 'Bulk Up Protein Bars', the name a reply is searched for.
+// ponytail: a nickname such as "the protein bars" is not spotted. Catching those needs a
+// hand-kept list of nicknames for each product.
+const PRODUCTS = CATALOG.map((product) => ({ fullName: product.ProductName, shortName: product.ProductName.replace(/^\S+'s /, '') }))
+
+// The two places a tool result lists products the customer has or asked about. Pairings,
+// which are products to sell, are deliberately not read.
+const named = z.array(z.object({ name: z.string() })).optional()
+const resultSchema = z.object({ facts: z.object({ items: named, matches: named }) })
+
+// tool results → the full names of every product on a looked-up order or matched by a search
+function productsTheCustomerKnows(toolResults: string[]): Set<string> {
+  const names = toolResults.flatMap((text) => {
+    try {
+      const parsed = resultSchema.safeParse(JSON.parse(text)) // string → unknown → facts
+      return parsed.success ? [...(parsed.data.facts.items ?? []), ...(parsed.data.facts.matches ?? [])].map((p) => p.name) : []
+    } catch {
+      return [] // a correction message, which is not JSON
+    }
+  })
+  return new Set(names)
+}
+
+// Rules for every mood: no prices, and every link and discount code comes from a tool.
+function anyMoodProblems(text: string, toolResults: string[]): string[] {
+  const fromATool = (value: string) => toolResults.some((result) => result.includes(value))
+  const links = (text.match(LINK) ?? []).map((link) => link.replace(AFTER_LINK, ''))
+  // Links are taken out first, so a tracking number inside a link is not read as a code.
+  const codes = (text.replace(LINK, ' ').match(CODE_SHAPED) ?? []).filter(
+    (token) => token.length >= MIN_CODE_LENGTH && /[A-Z]/.test(token) && /\d/.test(token),
+  )
+
+  return [
+    ...(PRICE.test(text) ? ['it states a price, and the catalog has no prices'] : []),
+    ...links.filter((link) => !fromATool(link)).map((link) => `it contains a link no tool returned: ${link}`),
+    ...codes.filter((code) => !fromATool(code)).map((code) => `it contains a discount code no tool issued: ${code}`),
+  ]
+}
+
+// Rules for calm_direct only: the voice is turned down, and nothing is sold.
+function calmDirectProblems(text: string, toolResults: string[]): string[] {
+  const known = productsTheCustomerKnows(toolResults)
+  const lowered = text.toLowerCase()
+  const strangers = PRODUCTS.filter((p) => lowered.includes(p.shortName.toLowerCase()) && !known.has(p.fullName))
+
+  return [
+    ...(text.includes('!') ? ['it contains an exclamation mark, which the calm_direct mood does not allow'] : []),
+    ...(EMOJI.test(text) ? ['it contains an emoji, which the calm_direct mood does not allow'] : []),
+    ...strangers.map((p) => `it names ${p.shortName}, which is not on the customer's order and which they did not search for`),
+  ]
+}
+
+/**
+ * Checks a reply before the customer sees it. Pure: the same reply and tool results always
+ * give the same answer.
+ * @param toolResults The text of every tool result so far in the session, not only this
+ * turn's, because a customer can ask for a link or a code again later.
+ * @returns Every problem found, each worded to follow "Problem: ". Empty when the reply may be sent.
+ */
+export function checkReply(reply: Reply, toolResults: string[]): string[] {
+  return [...anyMoodProblems(reply.reply, toolResults), ...(reply.mood === 'calm_direct' ? calmDirectProblems(reply.reply, toolResults) : [])]
+}
