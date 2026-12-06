@@ -430,3 +430,15 @@ mistake. The store issues codes and never accepts them, so Scout has no reason t
 one. Tradeoff: Scout cannot name a coupon or an unknown item number the customer typed and
 has to say "that code" or "that item number". In live runs the model repeated the word on
 its first try in most of them, so those turns cost a second model call.
+
+## 46. A query that names nothing in the catalog returns nothing, whatever the tags
+
+2026-12-06. When a search query has words and none of them appears in any product, the
+search returns no matches, whatever tags the model passed. Entry 40 let a tag add a product
+on its own. Live, the model guessed broad tags such as Outdoor Gear for anything the
+customer named, so a question about kayaks or stoves returned the Backpack and the Skis, and
+Scout pitched them. After the change the same questions return nothing and Scout asks what
+the customer is planning. Tags still add and rank products whenever a query word hits, and a
+search with tags and no query words still lists the tagged products. Tradeoff: a vague word
+that no product uses loses its tag rescue. "Gadgets" with the High-Tech tag used to return
+the Jetpack and the Cloak, and now returns nothing.
