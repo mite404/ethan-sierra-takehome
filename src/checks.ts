@@ -21,15 +21,25 @@ const PRODUCTS = CATALOG.map((product) => ({ fullName: product.ProductName, shor
 const named = z.array(z.object({ name: z.string() })).optional()
 const resultSchema = z.object({ facts: z.object({ items: named, matches: named }) })
 
-// tool results → the full names of every product on a looked-up order or matched by a search
-function productsTheCustomerKnows(toolResults: string[]): Set<string> {
-  const names = toolResults.flatMap((text) => {
+// Everything sent back to the model after a tool call → only what a tool really produced,
+// which is always { facts, plays } JSON. A message that corrects a bad call repeats what the
+// model typed, such as the tool name, so it must never vouch for a link, a code, or a product.
+const toolOutputSchema = z.object({ plays: z.array(z.unknown()) })
+function realToolOutputs(toolResults: string[]): string[] {
+  return toolResults.filter((text) => {
     try {
-      const parsed = resultSchema.safeParse(JSON.parse(text)) // string → unknown → facts
-      return parsed.success ? [...(parsed.data.facts.items ?? []), ...(parsed.data.facts.matches ?? [])].map((p) => p.name) : []
+      return toolOutputSchema.safeParse(JSON.parse(text)).success // string → unknown → is it tool output?
     } catch {
-      return [] // a correction message, which is not JSON
+      return false // a correction message, which is not JSON
     }
+  })
+}
+
+// tool outputs → the full names of every product on a looked-up order or matched by a search
+function productsTheCustomerKnows(toolOutputs: string[]): Set<string> {
+  const names = toolOutputs.flatMap((text) => {
+    const parsed = resultSchema.safeParse(JSON.parse(text)) // string → unknown → facts
+    return parsed.success ? [...(parsed.data.facts.items ?? []), ...(parsed.data.facts.matches ?? [])].map((p) => p.name) : []
   })
   return new Set(names)
 }
@@ -66,10 +76,12 @@ function calmDirectProblems(text: string, toolResults: string[]): string[] {
 /**
  * Checks a reply before the customer sees it. Pure: the same reply and tool results always
  * give the same answer.
- * @param toolResults The text of every tool result so far in the session, not only this
- * turn's, because a customer can ask for a link or a code again later.
+ * @param toolResults Everything sent back to the model after a tool call so far in the
+ * session, not only this turn's, because a customer can ask for a link or a code again
+ * later. Only real tool output is trusted; messages that correct a bad call are ignored.
  * @returns Every problem found, each worded to follow "Problem: ". Empty when the reply may be sent.
  */
 export function checkReply(reply: Reply, toolResults: string[]): string[] {
-  return [...anyMoodProblems(reply.reply, toolResults), ...(reply.mood === 'calm_direct' ? calmDirectProblems(reply.reply, toolResults) : [])]
+  const outputs = realToolOutputs(toolResults) // drops messages that only correct a bad call
+  return [...anyMoodProblems(reply.reply, outputs), ...(reply.mood === 'calm_direct' ? calmDirectProblems(reply.reply, outputs) : [])]
 }
