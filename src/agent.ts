@@ -34,20 +34,29 @@ type ModelRequest = {
 type Choice = { finish_reason: string; message: { content: string | null; refusal?: string | null; tool_calls?: ToolCall[] } }
 type ModelResponse = { choices: Choice[] }
 
+// Sent to the model with a reply it must write again. The wording is in docs/SYSTEM_PROMPT.md section 3.
+const rejectedNote = (problem: string) => `That reply was not sent. Problem: ${problem}. Write the reply again with that fixed.`
+
 // What one turn hands back. `mood` is null only for the fixed line.
 type TurnResult = { mood: z.infer<typeof replySchema>['mood'] | null; reply: string }
 
-// Choice → the reply, or null when it cannot be used: a refusal, output cut off at the
-// token limit, text that is not JSON, or JSON that does not match the schema.
-function usableReply(choice: Choice): z.infer<typeof replySchema> | null {
+// Choice → the reply, or the problem that makes it unusable: a refusal, output cut off at
+// the token limit, text that is not JSON, or JSON that does not match the schema.
+function readReply(choice: Choice): { reply: z.infer<typeof replySchema> } | { problem: string } {
   const { content, refusal } = choice.message
-  if (refusal || choice.finish_reason === 'length' || content === null) return null
+  if (refusal) return { problem: 'it was a refusal, not a reply in the required JSON format' }
+  if (choice.finish_reason === 'length') return { problem: 'it was cut off before it finished, so it needs to be shorter' }
+  if (content === null) return { problem: 'it was empty' }
+
+  let json: unknown
   try {
-    const parsed = replySchema.safeParse(JSON.parse(content)) // string → unknown → Reply
-    return parsed.success ? parsed.data : null
+    json = JSON.parse(content) // string → unknown
   } catch {
-    return null
+    return { problem: 'it was not valid JSON' }
   }
+  const parsed = replySchema.safeParse(json) // unknown → Reply, or issues
+  if (parsed.success) return { reply: parsed.data }
+  return { problem: parsed.error.issues.map((i) => `${i.path.join('.') || 'reply'}: ${i.message}`).join('. ') }
 }
 
 /**
@@ -76,12 +85,15 @@ export function createAgent(options: {
       history.push({ role: 'user', content: customerMessage })
       const afterCustomerMessage = history.length
       let badReplies = 0
+      // The rejected reply and the note saying why. Sent with the next model call only, and
+      // never added to history, so later turns do not see it.
+      let correction: Message[] = []
 
       for (let modelCalls = 0; modelCalls < MAX_MODEL_CALLS && badReplies < MAX_BAD_REPLIES; modelCalls++) {
         const offered = turn.tools().map(toOpenAITool) // Tool[] → OpenAI function tools
         const response = await options.model({
           model: MODEL,
-          messages: [system, ...history],
+          messages: [system, ...history, ...correction],
           // OpenAI rejects an empty tool list, so both fields are left out when every tool is removed.
           ...(offered.length > 0 ? { tools: offered, parallel_tool_calls: false as const } : {}),
           response_format: RESPONSE_FORMAT,
@@ -96,12 +108,16 @@ export function createAgent(options: {
           continue
         }
 
-        const reply = usableReply(choice) // Choice → Reply | null
-        if (reply) {
+        const read = readReply(choice) // Choice → reply, or the problem with it
+        if ('reply' in read) {
           history.push({ role: 'assistant', content: choice.message.content })
-          return reply
+          return read.reply
         }
-        badReplies += 1 // the next pass asks the model once more
+        badReplies += 1 // the next pass asks the model once more, and says why
+        correction = [
+          { role: 'assistant', content: choice.message.content ?? choice.message.refusal ?? '' },
+          { role: 'system', content: rejectedNote(read.problem) },
+        ]
       }
 
       // The turn did not reach a reply. Keep the customer's message and drop this turn's

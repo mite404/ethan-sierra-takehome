@@ -35,6 +35,9 @@ const unknownArgsMessage = (tool: Tool, unknownArgs: string[]) =>
 const badValuesMessage = (name: string, issues: z.core.$ZodIssue[]) =>
   `${name} was called with a bad value. ${issues.map((i) => `${i.path.join('.') || 'arguments'}: ${i.message}`).join('. ')}. Call it again with that fixed.`
 
+const failedMessage = (name: string, error: unknown) =>
+  `${name} failed: ${error instanceof Error ? error.message : String(error)}. Tell the customer you couldn't complete that step and suggest they ask again. Leave the technical detail out of your reply.`
+
 const notJsonMessage = (name: string) => `${name} was called with arguments that are not valid JSON. Call it again with a JSON object.`
 
 const noSuchToolMessage = (name: string, available: Tool[]) =>
@@ -95,7 +98,8 @@ export function newTurn(tools: Tool[]) {
      * the tool's `{ facts, plays }` as JSON, or a message saying what to correct.
      * Never throws, whatever the model sends: an unknown tool name, arguments that are
      * not JSON, a value the schema rejects, or an argument the schema does not define.
-     * Only the last one is a strike.
+     * Only the last one is a strike. A tool whose own code throws does not crash the turn
+     * either: the model is told why, and the tool is removed for the rest of the turn.
      * @param argsJson The call's arguments exactly as OpenAI sent them, a JSON string.
      */
     dispatch(name: string, argsJson: string): string {
@@ -110,7 +114,15 @@ export function newTurn(tools: Tool[]) {
         return notJsonMessage(name)
       }
 
-      const outcome = tool.call(rawArgs) // unknown → Outcome
+      let outcome: Outcome
+      try {
+        outcome = tool.call(rawArgs) // unknown → Outcome
+      } catch (error) {
+        // The tool's own code failed, such as a service being down. One failure removes it
+        // for the turn, so a broken service is not called again.
+        strikes.set(name, STRIKES_BEFORE_REMOVAL)
+        return failedMessage(name, error)
+      }
       if (outcome.ok) return JSON.stringify(outcome.result)
 
       // Only an argument the schema does not define is a strike (ADR 10).
