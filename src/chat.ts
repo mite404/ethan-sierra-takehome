@@ -1,4 +1,5 @@
 import type { createAgent } from './agent'
+import type { Session } from './session'
 
 // Fixed text, printed by code and never written by the model. The promo is left out on
 // purpose: Scout does not bring it up unasked.
@@ -23,9 +24,11 @@ function messageToSend(line: string, offered: string | null): string | null {
 
 /**
  * Runs one chat from the greeting to the goodbye: asks for a line, hands it to Scout, prints
- * the reply, and repeats. It ends when the customer types `quit` or closes the input.
+ * the reply, and repeats. It ends when the customer types `quit` or closes the input, or
+ * when a tool closes the session. Then Scout's reply has said why, so no goodbye follows.
  * When a model call fails, the customer is offered a retry: `y` sends the same message
  * again, `n` drops it, and anything else is taken as a new message.
+ * @param options.session The chat's shared state. Only `closed` is read.
  * @param options.ask Shows the prompt and waits for one typed line. Resolves to null once
  * the input is closed, such as by Ctrl+D.
  * @param options.print Prints one line for the customer.
@@ -34,6 +37,7 @@ function messageToSend(line: string, offered: string | null): string | null {
  */
 export async function runChat(options: {
   agent: ReturnType<typeof createAgent>
+  session: Session
   ask: (prompt: string) => Promise<string | null>
   print: (line: string) => void
   log: (line: string) => void
@@ -64,6 +68,7 @@ export async function runChat(options: {
     offered = null
     if (toSend === null) continue
     if (!(await answered(toSend))) offered = toSend
+    if (options.session.closed) return
   }
   options.print(GOODBYE)
 }

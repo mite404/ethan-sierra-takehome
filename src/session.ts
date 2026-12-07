@@ -8,9 +8,10 @@ export type Session = {
   verifiedEmail: string | null // set by the first successful order lookup
   // ponytail: in memory, gone when the CLI quits. The real record is the checkout system's.
   issuedCodes: IssuedCode[]
+  closed: boolean // set by a tool that ends the chat, read by the chat after each turn (ADR 25)
 }
 
-/** Starts the shared state for one chat: nobody verified, no codes issued. */
+/** Starts the shared state for one chat: nobody verified, no codes issued, and open. */
 export function newSession(): Session {
-  return { verifiedEmail: null, issuedCodes: [] }
+  return { verifiedEmail: null, issuedCodes: [], closed: false }
 }

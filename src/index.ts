@@ -39,6 +39,7 @@ async function main() {
   try {
     await runChat({
       agent,
+      session,
       print: (line) => console.log(line),
       log: (line) => console.error(line),
       ask: async (prompt) => {

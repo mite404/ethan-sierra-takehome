@@ -52,7 +52,10 @@ export function createLookupOrder(session: Session = newSession()) {
   // A refusal carries no facts, so the model holds nothing about any order (ADR 25).
   const refuse = (play: 'recheck_details' | 'different_customer') => {
     refusals += 1
-    if (refusals >= MAX_REFUSALS) return { facts: null, plays: [REFUSAL_PLAYS.too_many_attempts] }
+    if (refusals >= MAX_REFUSALS) {
+      session.closed = true // the chat ends once Scout has said why
+      return { facts: null, plays: [REFUSAL_PLAYS.too_many_attempts] }
+    }
     const warning = refusals === MAX_REFUSALS - 1 ? [REFUSAL_PLAYS.last_attempt_warning] : []
     return { facts: null, plays: [REFUSAL_PLAYS[play], ...warning] }
   }
