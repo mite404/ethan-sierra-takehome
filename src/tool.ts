@@ -17,6 +17,7 @@ type Tool = {
   status: string // shown to the customer while the tool runs
   parameters: z.core.JSONSchema.BaseSchema // JSON Schema sent to OpenAI
   argNames: string[]
+  offeredWhen: (customerSaid: string[]) => boolean // may the model be offered this tool yet?
   call: (rawArgs: unknown) => Outcome
 }
 
@@ -51,6 +52,8 @@ const unknownArgsIn = (issues: z.core.$ZodIssue[]): string[] => issues.flatMap((
  * business rules never see a value the schema rejects.
  * @param def.status Short phrase the customer sees while the tool runs, such as "checking your order...".
  * @param def.schema A strict zod object; it is also the source of the JSON Schema sent to OpenAI.
+ * @param def.offeredWhen Given everything the customer has typed this session, says whether
+ * the model may be offered the tool. Left out, the tool is always offered.
  */
 export function defineTool<S extends z.ZodObject>(def: {
   name: string
@@ -58,6 +61,7 @@ export function defineTool<S extends z.ZodObject>(def: {
   status: string
   schema: S
   run: (args: z.infer<S>) => ToolResult
+  offeredWhen?: (customerSaid: string[]) => boolean
 }): Tool {
   return {
     name: def.name,
@@ -65,6 +69,7 @@ export function defineTool<S extends z.ZodObject>(def: {
     status: def.status,
     parameters: z.toJSONSchema(def.schema), // zod schema → JSON Schema
     argNames: Object.keys(def.schema.shape),
+    offeredWhen: def.offeredWhen ?? (() => true),
     call: (rawArgs) => {
       const parsed = def.schema.safeParse(rawArgs) // unknown → typed args, or issues
       return parsed.success ? { ok: true, result: def.run(parsed.data) } : { ok: false, issues: parsed.error.issues }

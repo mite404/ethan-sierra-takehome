@@ -9,6 +9,7 @@ const MAX_PAIRINGS = 2
 const TRACKING_URL = 'https://tools.usps.com/go/TrackConfirmAction?tLabels='
 
 // ' John.Doe@Example.COM ' → 'john.doe@example.com'
+const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/g // 'jane@example.com', loosely: the tool decides if it is right
 const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
 // 'w001', 'W001', ' #w001 ' → '#W001'
@@ -62,6 +63,16 @@ export function createLookupOrder(session: Session = newSession()) {
       email: z.string().describe("The customer's email as they typed it, such as jane@example.com."),
       orderNumber: z.string().describe('The order number as the customer typed it, such as #W002.'),
     }),
+    // Offered only once the customer has typed an email and something with a digit that is
+    // not part of that email. Given one of the two, the model used to call the tool with a
+    // made-up value, and the refusal cost the customer an attempt. This reads the customer's
+    // text only, never the orders: a free check against real order numbers would let
+    // someone find a valid one without spending an attempt (ADR 50).
+    offeredWhen: (customerSaid) => {
+      const typed = customerSaid.join(' ')
+      const withoutEmails = typed.replace(EMAIL, ' ') // 'jane99@example.com #W002' → '  #W002'
+      return withoutEmails !== typed && /\d/.test(withoutEmails) // an email was there, and a digit is left
+    },
     run: (args) => {
       // Both session checks run before any order data is read.
       if (refusals >= MAX_REFUSALS) return { facts: null, plays: [REFUSAL_PLAYS.too_many_attempts] }

@@ -115,7 +115,13 @@ export function createAgent(options: {
       let correction: Message[] = []
 
       for (let modelCalls = 0; modelCalls < MAX_MODEL_CALLS && badReplies < MAX_BAD_REPLIES; modelCalls++) {
-        const offered = turn.tools().map(toOpenAITool) // Tool[] → OpenAI function tools
+        // A tool that is not ready, such as an order lookup before the customer has given
+        // both details, is left off the list, so the model cannot call it (ADR 50).
+        const customerSaid = history.flatMap((m) => (m.role === 'user' ? [m.content] : [])) // history → the customer's messages
+        const offered = turn
+          .tools()
+          .filter((tool) => tool.offeredWhen(customerSaid))
+          .map(toOpenAITool) // Tool[] → OpenAI function tools
         const response = await options.model(requestFor([system, ...history, ...correction], offered)).catch((error: unknown) => {
           // Nothing but the customer's message was added this turn, so the turn is forgotten.
           // Once a tool has run the turn stays, because the tool remembers what it did (ADR 44).
