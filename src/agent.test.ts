@@ -197,6 +197,38 @@ describe('a tool that says when it may be offered', () => {
   })
 })
 
+// The CLI shows a status line while a turn runs, so the loop says what it is about to do.
+// It reports a step before the step starts: a model call can take seconds.
+describe('what a turn reports while it runs', () => {
+  it('reports each model call and each tool call as it starts, in order, with the tool\'s own status phrase', async () => {
+    const { agent } = setup(callsTool('lookup_order', GOOD_ARGS), says('trail_buddy', 'Delivered!'))
+    const steps: unknown[] = []
+
+    await agent.turn("Where's my order? jane@example.com, #W002", (step) => steps.push(step))
+
+    expect(steps).toEqual([{ step: 'model' }, { step: 'tool', name: 'lookup_order', status: 'checking your order...' }, { step: 'model' }])
+  })
+
+  it('reports the model call before the model is called', async () => {
+    const { agent, requests } = setup(says('trail_buddy', 'Hi!'))
+    const requestsSeenAtFirstReport: number[] = []
+
+    await agent.turn('hello', () => requestsSeenAtFirstReport.push(requests.length))
+
+    expect(requestsSeenAtFirstReport).toEqual([0])
+  })
+
+  // There is no such tool, so there is no status phrase to show.
+  it('reports no tool step when the model asks for a tool that does not exist', async () => {
+    const { agent } = setup(callsTool('track_package', {}), says('trail_buddy', 'I need your email and order number.'))
+    const steps: unknown[] = []
+
+    await agent.turn('track my package', (step) => steps.push(step))
+
+    expect(steps).toEqual([{ step: 'model' }, { step: 'model' }])
+  })
+})
+
 describe('the session', () => {
   it('sends the whole conversation so far on every model call', async () => {
     const { agent, requests } = setup(says('trail_buddy', 'Hi!'), says('patient_guide', 'Plenty. What are you after?'))
