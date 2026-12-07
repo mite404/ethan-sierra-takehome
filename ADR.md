@@ -471,3 +471,17 @@ tool remembers what it did, such as a counted lookup refusal, and the model has 
 same thing. The alternative was to forget every failed turn. It was rejected because the
 model would then not know about a lookup the tool had already counted. Tradeoff: after a
 failure late in a turn, asking again adds a second customer message to history.
+
+## 49. A product answer needs a search first
+
+2026-12-07. Asked "do you have a jetpack?", the live model sometimes answered that the store
+has none without calling a tool, and the store sells one. The prompt already says to search,
+so the loop now insists. A reply is sent back when the customer's message names a product,
+`search_products` did not run this turn, and no tool result in the session has named that
+product. A product is named by the last word of its catalog name, such as "jetpack" or
+"skis". Only a search counts as checking the catalog, because an order lookup says nothing
+about a product that is not on the order. A search that found nothing still counts, or a
+product the search cannot find would be asked for until the turn ended in the apology.
+Alternatives were forcing a tool call on every turn, which a greeting does not need, and
+matching on tags, which would trip on words such as "adventure". Tradeoff: it only covers
+products the store sells, and a denial of anything else is left to the prompt.

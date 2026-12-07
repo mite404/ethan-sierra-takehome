@@ -135,6 +135,14 @@ another mood:
 That reply was not sent. Problem: it contains an exclamation mark, which the calm_direct mood does not allow. Write the reply again in the same mood with that fixed.
 ```
 
+A reply about a product nothing looked up. The customer named a product, `search_products`
+did not run this turn, and no tool result in the session has named that product. It uses
+the same note, and the tools stay offered:
+
+```text
+That reply was not sent. Problem: the customer asked about "jetpack", and search_products has not looked for it. Call search_products before you reply. Write the reply again in the same mood with that fixed.
+```
+
 ## 4. Apology response the customer sees when a retry also fails
 
 This covers a failed check, a refusal, and cut-off output. It is plain on purpose.

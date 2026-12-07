@@ -239,6 +239,8 @@ check shows an angry message with no tool call still returns `calm_direct`.
 
 - `checkReply(reply, toolResults)` in `src/checks.ts` is a pure function that returns
   every problem it finds. The loop passes it every tool result of the session.
+- `productsNotLookedUp` sends a reply back when the customer named a product,
+  `search_products` did not run this turn, and no tool result has named it (ADR 49).
 - Any mood: no `$` amount; any discount code or URL must appear in a tool result from
   this session. A code is a run of capitals and digits, six characters or more, with at
   least one of each. A URL is anything starting `http://`, `https://` or `www.` in any
