@@ -6,6 +6,7 @@ import type { Session } from './session'
 const GREETING = "Scout here, from Sierra Outfitters. 🏔️ Ask me about an order or our gear. Type 'quit' when you're done."
 const GOODBYE = 'Happy trails!'
 const PROMPT = 'You: '
+const THINKING = 'thinking...' // the status during a model call. A tool call shows the tool's own phrase.
 // Plain on purpose, and never holds the cause: that goes to the log.
 const RETRY_OFFER = 'Scout: Sorry, I lost my connection for a moment. Would you like me to retry? (y/n)'
 
@@ -32,6 +33,9 @@ function messageToSend(line: string, offered: string | null): string | null {
  * @param options.ask Shows the prompt and waits for one typed line. Resolves to null once
  * the input is closed, such as by Ctrl+D.
  * @param options.print Prints one line for the customer.
+ * @param options.showStatus Shows one short line saying what Scout is doing while the
+ * customer waits, replacing the one before it. Null erases it, which always happens
+ * before anything is printed.
  * @param options.log Writes one line for whoever runs the app: the cause of a failed call.
  * @throws The failure of a model call whose API key was rejected.
  */
@@ -40,16 +44,20 @@ export async function runChat(options: {
   session: Session
   ask: (prompt: string) => Promise<string | null>
   print: (line: string) => void
+  showStatus: (text: string | null) => void
   log: (line: string) => void
 }): Promise<void> {
   options.print(GREETING)
   // message → was it answered? A failed call logs its cause and offers the customer a retry.
   const answered = async (message: string): Promise<boolean> => {
     try {
-      const { reply } = await options.agent.turn(message) // message → Scout's reply
+      // message → Scout's reply. Each step the loop reports becomes the status line.
+      const { reply } = await options.agent.turn(message, (step) => options.showStatus(step.step === 'model' ? THINKING : step.status))
+      options.showStatus(null)
       options.print(`Scout: ${reply}`)
       return true
     } catch (error) {
+      options.showStatus(null)
       if (keyWasRejected(error)) throw error
       options.log(error instanceof Error ? error.message : String(error))
       options.print(RETRY_OFFER)

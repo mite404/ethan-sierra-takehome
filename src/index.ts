@@ -1,4 +1,5 @@
 import { createInterface } from 'node:readline'
+import { styleText } from 'node:util'
 import { createAgent } from './agent'
 import { runChat } from './chat'
 import { createOpenAIModel } from './openai'
@@ -12,6 +13,15 @@ import { createSearchProducts } from './tools/searchProducts'
 // Everything with a decision in it lives in a module with tests.
 
 const MISSING_KEY = 'Scout cannot start: OPENAI_API_KEY is not set. Set it to your OpenAI API key and run again.'
+
+const ERASE_LINE = '\r\x1b[2K' // back to the start of the line, then clear it
+
+// Draws the status line in dim italics on the line the cursor is on, or erases it. Piped
+// output gets nothing, so a saved transcript holds no escape codes (ADR 32).
+function showStatus(text: string | null) {
+  if (!process.stdout.isTTY) return
+  process.stdout.write(ERASE_LINE + (text === null ? '' : styleText(['dim', 'italic'], text)))
+}
 
 // Prints one line saying why the app is stopping, with no stack trace, and stops.
 function stop(reason: string): never {
@@ -40,6 +50,7 @@ async function main() {
     await runChat({
       agent,
       session,
+      showStatus,
       print: (line) => console.log(line),
       log: (line) => console.error(line),
       ask: async (prompt) => {
