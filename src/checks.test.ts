@@ -65,6 +65,30 @@ describe('any mood: a link must come from a tool result', () => {
       expect(problems('trail_buddy', reply, [ORDER_RESULT])).toEqual([])
     },
   )
+
+  // A customer and a terminal both treat these as links, so the rule covers them too.
+  it.each([
+    'Claim it at www.evil.example/claim',
+    'Claim it at evil.example/claim',
+    'Claim it at HTTPS://evil.example/claim',
+    'Visit www.evil.example today.',
+  ])('rejects a link no tool returned, however it is written: %j', (reply) => {
+    expect(problems('trail_buddy', reply, [ORDER_RESULT])).toEqual([expect.stringMatching(/link/i)])
+  })
+
+  it('accepts the link a tool returned when it is written without https://', () => {
+    expect(problems('trail_buddy', `Track it at ${TRACKING_URL.replace('https://', '')}.`, [ORDER_RESULT])).toEqual([])
+  })
+
+  it.each([
+    'I sent it to john.doe@example.com.',
+    'Hikers rate it 4.5/5.',
+    'Take the skis and/or the backpack.',
+    'The trail is open 24/7.',
+    'It ships soon.Onward into the unknown!',
+  ])('does not mistake ordinary text for a link: %j', (reply) => {
+    expect(problems('trail_buddy', reply, [ORDER_RESULT])).toEqual([])
+  })
 })
 
 describe('any mood: a discount code must come from a tool result', () => {
