@@ -43,8 +43,8 @@ const lookup = defineTool({
 
 // Starts a chat where the customer types `typed`, one line per prompt, then presses Ctrl+D.
 // The model answers with `replies` in order. An Error in the list is a call that failed,
-// and CALLS_LOOKUP is the model asking for the order lookup.
-function setup(typed: string[], replies: (string | Error | typeof CALLS_LOOKUP)[] = [], closesOnCall = 0) {
+// and CALLS_LOOKUP is the model asking for the order lookup. `trace` stands in for --trace.
+function setup(typed: string[], replies: (string | Error | typeof CALLS_LOOKUP)[] = [], closesOnCall = 0, trace = false) {
   const screen: string[] = [] // every line printed
   const log: string[] = [] // every line written for whoever runs the app, not for the customer
   const timeline: string[] = [] // printed lines and status changes together, in the order they happened
@@ -63,6 +63,7 @@ function setup(typed: string[], replies: (string | Error | typeof CALLS_LOOKUP)[
   const chat = runChat({
     agent: createAgent({ model, tools: [lookup], systemPrompt: 'You are Scout.' }),
     session,
+    trace,
     print: (line) => {
       screen.push(line)
       timeline.push(`print: ${line}`)
@@ -231,5 +232,37 @@ describe('the status line', () => {
     await chat
 
     expect(timeline).toEqual([`print: ${GREETING}`, 'status: thinking...', 'status erased', `print: ${RETRY_OFFER}`, `print: ${GOODBYE}`])
+  })
+})
+
+// --trace shows what happened inside each turn, for whoever runs the app. It goes where the
+// failure causes go, never to the customer's screen.
+describe('the trace', () => {
+  it('writes each tool call with its arguments and result, then the mood of the reply', async () => {
+    const { chat, log, screen } = setup(['where is my order?'], [CALLS_LOOKUP, 'Delivered!'], 0, true)
+
+    await chat
+
+    expect(log).toEqual(['[trace] lookup_order({}) -> {"facts":{"status":"delivered"},"plays":[]}', '[trace] mood: trail_buddy'])
+    expect(screen).toEqual([GREETING, 'Scout: Delivered!', GOODBYE])
+  })
+
+  it('writes a rejected reply with what the model was told', async () => {
+    const { chat, log } = setup(['how much is it?'], ['That pack is $49.99!', 'That pack is a good one!'], 0, true)
+
+    await chat
+
+    expect(log).toEqual([
+      expect.stringMatching(/^\[trace\] rejected: .*That pack is \$49\.99!.* \| told: That reply was not sent\. Problem: .*price.*$/),
+      '[trace] mood: trail_buddy',
+    ])
+  })
+
+  it('writes nothing when tracing is off', async () => {
+    const { chat, log } = setup(['where is my order?'], [CALLS_LOOKUP, 'Delivered!'])
+
+    await chat
+
+    expect(log).toEqual([])
   })
 })
