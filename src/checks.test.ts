@@ -22,7 +22,7 @@ const TRACKING_URL = 'https://tools.usps.com/go/TrackConfirmAction?tLabels=TRK12
 // pairing to sell, the Hairbrush.
 const SEARCH_RESULT = newTurn([createSearchProducts()]).dispatch(
   'search_products',
-  JSON.stringify({ query: 'jetpack', tags: [], intent: 'specific' }),
+  JSON.stringify({ query: 'jetpack', product: 'jetpack', tags: [], intent: 'specific' }),
 )
 
 // A code issued at 8:30 AM Pacific.

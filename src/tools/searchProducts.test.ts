@@ -12,8 +12,9 @@ type SearchTool = ReturnType<typeof createSearchProducts>
 
 // Calls the tool the way the agent loop will: through dispatch, with JSON arguments.
 // Each call gets a new session unless a test passes its own tool to share one.
-function search(query: string, intent: Intent, tags: string[] = [], tool: SearchTool = createSearchProducts()) {
-  const text = newTurn([tool]).dispatch('search_products', JSON.stringify({ query, tags, intent }))
+// `product` is the one thing the customer wants to buy, or '' when they named nothing.
+function search(query: string, intent: Intent, tags: string[] = [], tool: SearchTool = createSearchProducts(), product = '') {
+  const text = newTurn([tool]).dispatch('search_products', JSON.stringify({ query, product, tags, intent }))
   const result: { facts: Facts; plays: { play: string; hint: string; sell?: true }[] } = JSON.parse(text)
   return {
     facts: result.facts,
@@ -185,10 +186,40 @@ describe('searching with tags', () => {
   it('rejects a tag that is not in the catalog, without running the search', () => {
     const text = newTurn([createSearchProducts()]).dispatch(
       'search_products',
-      JSON.stringify({ query: 'shoes', tags: ['Footwear'], intent: 'browsing' }),
+      JSON.stringify({ query: 'shoes', product: 'shoes', tags: ['Footwear'], intent: 'browsing' }),
     )
 
     expect(text).toContain('search_products was called with a bad value')
+  })
+})
+
+describe('the product the customer named', () => {
+  // Seen live on 2026-12-06: asked "I need a stove for the trail", the model searched for
+  // "stove trail". "Trail" is a Hairbrush tag, so the Hairbrush and the Backpack came back and
+  // Scout pitched gear after saying the store had no stove. The model knows the stove is the
+  // product and the trail is the setting, so it now says so, and code checks the catalog.
+  it('returns nothing when no product mentions it, even though another query word hits', () => {
+    const { skus, playNames } = search('stove trail', 'specific', ['Trail', 'Outdoor Gear'], undefined, 'stove')
+
+    expect(skus).toEqual([])
+    expect(playNames).toEqual(['ask_one_question'])
+  })
+
+  it('searches as before when the customer named no product', () => {
+    expect(search('stove trail', 'browsing', ['Trail', 'Outdoor Gear'], undefined, '').skus).toEqual([HAIRBRUSH, BACKPACK])
+  })
+
+  it.each([
+    ['backpack hiking', 'backpack', BACKPACK],
+    ['skiing', 'skis', SKIS],
+    ['jet pack', 'jet pack', JETPACK],
+    ['snack hike', 'Protein Bars', PROTEIN_BARS],
+  ])('still finds %j when the catalog has the product %j', (query, product, sku) => {
+    expect(search(query, 'specific', [], undefined, product).skus[0]).toBe(sku)
+  })
+
+  it('does not treat a vague word as a product the store lacks', () => {
+    expect(search('gadgets', 'browsing', ['High-Tech'], undefined, 'gadgets').skus).toEqual([HAIRBRUSH, JETPACK, CLOAK])
   })
 })
 
