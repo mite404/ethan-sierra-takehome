@@ -272,10 +272,12 @@ check shows an angry message with no tool call still returns `calm_direct`.
   stderr. It also prints every failure and what the model was told about it: a tool call
   that was corrected or removed, a tool that threw, and a rejected reply with its reason.
   The loop reports these to the CLI as they happen.
-- A model call that fails, such as a rate limit or a network error, prints one clear line
-  and the session carries on. When no tool has run yet in the turn, the loop forgets the
-  customer's message, so asking again does not send it twice. Once a tool has run, the
-  turn stays in history (ADR entry 48).
+- A model call that fails, such as a rate limit or a network error, is tried three times
+  by the client. If it still fails, the customer sees one plain line offering a retry
+  (`y` sends the same message again, `n` drops it, anything else is a new message), the
+  cause goes to stderr, and the session carries on. When no tool has run yet in the turn,
+  the loop forgets the customer's message, so a retry does not send it twice. Once a tool
+  has run, the turn stays in history (ADR entry 48).
 - The model client is one `fetch` call to Chat Completions, passed to `createAgent`
   (ADR entry 37).
 - A missing or rejected API key prints one clear line and exits, with no stack trace.
