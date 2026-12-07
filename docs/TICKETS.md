@@ -116,7 +116,9 @@ no order data; and the fourth lookup after three refusals is refused even when v
   rank first, a tagged product comes ahead of an untagged one with the same hits, and a
   tag never removes a product the query names (ADR entry 40).
 - When the query has words and none hits any product, return no matches, whatever the
-  tags. Filler words such as "for" and "the" are not query words (ADR entry 46).
+  tags. Filler words such as "for" and "the", and vague words such as "gadgets" and
+  "stuff", are not query words, so a tag passed with one still lists its products
+  (ADR entry 46).
 - Each pair of neighbouring query words is also tried joined, so "jet pack" finds the
   Jetpack.
 - Match each query word of three letters or more against name, tags, and description,

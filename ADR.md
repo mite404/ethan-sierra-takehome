@@ -439,6 +439,7 @@ on its own. Live, the model guessed broad tags such as Outdoor Gear for anything
 customer named, so a question about kayaks or stoves returned the Backpack and the Skis, and
 Scout pitched them. After the change the same questions return nothing and Scout asks what
 the customer is planning. Tags still add and rank products whenever a query word hits, and a
-search with tags and no query words still lists the tagged products. Tradeoff: a vague word
-that no product uses loses its tag rescue. "Gadgets" with the High-Tech tag used to return
-the Jetpack and the Cloak, and now returns nothing.
+search with tags and no query words still lists the tagged products. A vague word such as
+"gadgets" or "stuff" is treated as a filler word, so it does not count as a query word and
+the tag still answers. Tradeoff: the list of vague words is kept by hand, and a vague word
+missing from it returns nothing, so Scout asks a question.
