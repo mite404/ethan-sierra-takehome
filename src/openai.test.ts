@@ -140,6 +140,35 @@ describe('what an error says', () => {
     await expect(model(await aRealRequest())).rejects.toThrow(/^OpenAI 502$/)
   })
 
+  // Seen live on 2026-12-07: OpenAI's "rejected key" message repeats the key back. A long key
+  // comes masked to its start and last four characters, which says which key is bad without
+  // giving it away, so it stays. A short key comes back whole, so the client masks it itself.
+  const KEY_HELP = 'You can find your API key at https://platform.openai.com/account/api-keys.'
+
+  it('keeps the masked key OpenAI sends, so the log says which key was rejected', async () => {
+    const said = `Incorrect API key provided: sk-proj-********************WXYZ. ${KEY_HELP}`
+    const { model } = setup(fails(401, said))
+
+    await expect(model(await aRealRequest())).rejects.toMatchObject({ status: 401, message: `OpenAI 401: ${said}` })
+  })
+
+  it('masks the key down to its last four characters when OpenAI repeats it whole', async () => {
+    const { model } = setup(fails(401, `Incorrect API key provided: ${API_KEY}. ${KEY_HELP}`))
+
+    await expect(model(await aRealRequest())).rejects.toMatchObject({
+      status: 401,
+      message: `OpenAI 401: Incorrect API key provided: sk-****-key. ${KEY_HELP}`,
+    })
+  })
+
+  // A 200 whose body is not a Chat Completions answer, such as a proxy's error page.
+  it.each(['<html>Service page</html>', '{"choices":[]}'])('reports an answer it cannot read, without trying again: %j', async (body) => {
+    const { model, calls } = setup(new Response(body, { status: 200 }), ok())
+
+    await expect(model(await aRealRequest())).rejects.toThrow('OpenAI 200: the answer was not in the shape the app reads')
+    expect(calls).toHaveLength(1)
+  })
+
   it('never holds the API key', async () => {
     const { model } = setup(fails(400, 'Bad request.'))
 
