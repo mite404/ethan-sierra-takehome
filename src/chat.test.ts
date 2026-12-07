@@ -1,6 +1,8 @@
+import { z } from 'zod'
 import { createAgent } from './agent'
 import { runChat } from './chat'
 import { newSession } from './session'
+import { defineTool } from './tool'
 
 // The chat is tested offline with three fakes: typed lines stand in for the keyboard, an
 // array stands in for the screen, and a scripted model stands in for OpenAI. Scout itself is
@@ -22,11 +24,30 @@ const says = (reply: string) => ({
   choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ feeling: 'fine', mood: 'trail_buddy', reply }), refusal: null } }],
 })
 
+// What the model answers when it asks for the stand-in order lookup instead of replying.
+const CALLS_LOOKUP = {
+  choices: [
+    {
+      finish_reason: 'tool_calls',
+      message: { content: null, refusal: null, tool_calls: [{ id: 'call_1', type: 'function' as const, function: { name: 'lookup_order', arguments: '{}' } }] },
+    },
+  ],
+}
+const lookup = defineTool({
+  name: 'lookup_order',
+  description: 'Looks up one order.',
+  status: 'checking your order...',
+  schema: z.strictObject({}),
+  run: () => ({ facts: { status: 'delivered' }, plays: [] }),
+})
+
 // Starts a chat where the customer types `typed`, one line per prompt, then presses Ctrl+D.
-// The model answers with `replies` in order. An Error in the list is a call that failed.
-function setup(typed: string[], replies: (string | Error)[] = [], closesOnCall = 0) {
+// The model answers with `replies` in order. An Error in the list is a call that failed,
+// and CALLS_LOOKUP is the model asking for the order lookup.
+function setup(typed: string[], replies: (string | Error | typeof CALLS_LOOKUP)[] = [], closesOnCall = 0) {
   const screen: string[] = [] // every line printed
   const log: string[] = [] // every line written for whoever runs the app, not for the customer
+  const timeline: string[] = [] // printed lines and status changes together, in the order they happened
   const prompts: string[] = [] // every prompt shown before a line is typed
   const requests: ModelRequest[] = []
   const session = newSession()
@@ -34,14 +55,19 @@ function setup(typed: string[], replies: (string | Error)[] = [], closesOnCall =
     requests.push(structuredClone(request))
     if (closesOnCall === requests.length) session.closed = true // stands in for lookup_order closing the chat
     const reply = replies[requests.length - 1]
-    return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(says(reply))
+    if (reply instanceof Error) return Promise.reject(reply)
+    return Promise.resolve(typeof reply === 'string' ? says(reply) : reply)
   }
   const lines = [...typed]
 
   const chat = runChat({
-    agent: createAgent({ model, tools: [], systemPrompt: 'You are Scout.' }),
+    agent: createAgent({ model, tools: [lookup], systemPrompt: 'You are Scout.' }),
     session,
-    print: (line) => screen.push(line),
+    print: (line) => {
+      screen.push(line)
+      timeline.push(`print: ${line}`)
+    },
+    showStatus: (text) => timeline.push(text === null ? 'status erased' : `status: ${text}`),
     log: (line) => log.push(line),
     // A typed line, or null once the customer has pressed Ctrl+D
     ask: (prompt) => {
@@ -49,7 +75,7 @@ function setup(typed: string[], replies: (string | Error)[] = [], closesOnCall =
       return Promise.resolve(lines.shift() ?? null)
     },
   })
-  return { chat, screen, log, prompts, requests }
+  return { chat, screen, log, timeline, prompts, requests }
 }
 
 describe('the chat', () => {
@@ -177,5 +203,33 @@ describe('a chat that a tool has closed', () => {
 
     expect(screen).toEqual([GREETING, 'Scout: That was the third try, so I am closing this chat.'])
     expect(prompts).toHaveLength(1)
+  })
+})
+
+// One line that says what Scout is doing while the customer waits. Code writes it, never
+// the model (ADR 32).
+describe('the status line', () => {
+  it('reads "thinking..." during a model call and the tool\'s own phrase during a tool call, and is erased before the reply prints', async () => {
+    const { chat, timeline } = setup(['where is my order?'], [CALLS_LOOKUP, 'Delivered!'])
+
+    await chat
+
+    expect(timeline).toEqual([
+      `print: ${GREETING}`,
+      'status: thinking...',
+      'status: checking your order...',
+      'status: thinking...',
+      'status erased',
+      'print: Scout: Delivered!',
+      `print: ${GOODBYE}`,
+    ])
+  })
+
+  it('is erased before the retry offer when the model call fails', async () => {
+    const { chat, timeline } = setup(['hello'], [fails(429, 'OpenAI 429: Rate limit reached.')])
+
+    await chat
+
+    expect(timeline).toEqual([`print: ${GREETING}`, 'status: thinking...', 'status erased', `print: ${RETRY_OFFER}`, `print: ${GOODBYE}`])
   })
 })
