@@ -152,6 +152,27 @@ describe('searching with tags', () => {
     expect(playNames).toEqual(['ask_one_question'])
   })
 
+  // Seen live on 2026-12-06: asked for "high-tech gadgets", the model searched for "gadgets" with
+  // the tag High-Tech. No product says "gadget", so the search returned nothing and Scout said
+  // the store had no high-tech finds. A vague word names nothing, so the tag should answer.
+  it.each(['gadgets', 'gadget', 'cool gizmos', 'stuff', 'things', 'items', 'products'])(
+    'lists the tagged products when the query is only a vague word: %j',
+    (query) => {
+      expect(search(query, 'browsing', ['High-Tech']).skus).toEqual([HAIRBRUSH, JETPACK, CLOAK])
+    },
+  )
+
+  it('returns nothing for a vague word with no tag, and asks one question', () => {
+    const { skus, playNames } = search('gadgets', 'browsing')
+
+    expect(skus).toEqual([])
+    expect(playNames).toEqual(['ask_one_question'])
+  })
+
+  it('still returns nothing when a vague word sits beside something no product mentions', () => {
+    expect(search('kayak gadgets', 'specific', ['Outdoor Gear']).skus).toEqual([])
+  })
+
   it('puts a product the query hits ahead of one that only carries the tag', () => {
     expect(search('backpack', 'browsing', ['Skis']).skus).toEqual([BACKPACK, SKIS])
   })
