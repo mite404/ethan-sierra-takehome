@@ -455,5 +455,8 @@ product from the setting, and the model can, so the model states it and code che
 against the catalog. The alternatives were to require every query word to hit, which breaks
 "backpack for camping", and embeddings, which always return a nearest product and so need a
 cut-off score that ten products cannot set. The project key also has no access to an
-embedding model. Tradeoff: a synonym as the product, such as "bag", returns nothing, where
-"bag for hiking" used to find the Backpack through "hiking".
+embedding model. Live, the model sometimes wrote a tag such as "Food & Beverage" as the
+product. Every tag is in the word index, so it always passed the check. A product that is
+exactly a catalog tag is read as a tag, with no product named. Tradeoff: a synonym as the
+product, such as "bag", returns nothing, where "bag for hiking" used to find the Backpack
+through "hiking".

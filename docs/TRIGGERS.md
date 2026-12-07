@@ -85,7 +85,8 @@ Arguments: `query`, `product` (the one thing the customer wants to buy, or empty
 (limited to the catalog's real tags), and `intent`. A product matches when the query hits
 it or it carries one of the tags. Query hits rank first, so a tag can add a product or move
 it up and never removes one the query names. When `product` has words and no catalog
-product mentions any of them, nothing matches.
+product mentions any of them, nothing matches. A `product` that is exactly a catalog tag is
+read as a tag.
 
 Facts: `intent` (`browsing` or `specific`), `matches` (up to three products, each with
 name, SKU, description, tags, inventory, and a flavour), and `pairing` (one product, or

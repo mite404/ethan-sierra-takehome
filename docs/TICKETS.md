@@ -122,7 +122,8 @@ no order data; and the fourth lookup after three refusals is refused even when v
   (ADR entry 46).
 - When `product` has words and no catalog product mentions any of them, return no matches,
   even if another query word hits. "Stove" for "a stove for the trail" returns nothing,
-  though "trail" is a Hairbrush tag (ADR entry 47).
+  though "trail" is a Hairbrush tag (ADR entry 47). A `product` that is exactly a catalog
+  tag, ignoring case, is read as a tag, with no product named.
 - Each pair of neighbouring query words is also tried joined, so "jet pack" finds the
   Jetpack.
 - Match each query word of three letters or more against name, tags, and description,
