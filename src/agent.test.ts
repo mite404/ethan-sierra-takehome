@@ -10,6 +10,7 @@ import { defineTool } from './tool'
 type Model = Parameters<typeof createAgent>[0]['model']
 type ModelRequest = Parameters<Model>[0]
 type ModelResponse = Awaited<ReturnType<Model>>
+type Step = Parameters<NonNullable<Parameters<ReturnType<typeof createAgent>['turn']>[1]>>[0]
 
 const APOLOGY_RESPONSE = 'Sorry, I hit a snag putting that answer together. Could you ask me once more?'
 const SYSTEM_PROMPT = 'You are Scout.'
@@ -200,13 +201,16 @@ describe('a tool that says when it may be offered', () => {
 // The CLI shows a status line while a turn runs, so the loop says what it is about to do.
 // It reports a step before the step starts: a model call can take seconds.
 describe('what a turn reports while it runs', () => {
+  // The steps the customer waits for, which the status line shows
+  const isSlow = (s: Step) => s.step === 'model' || s.step === 'tool'
+
   it('reports each model call and each tool call as it starts, in order, with the tool\'s own status phrase', async () => {
     const { agent } = setup(callsTool('lookup_order', GOOD_ARGS), says('trail_buddy', 'Delivered!'))
-    const steps: unknown[] = []
+    const steps: Step[] = []
 
     await agent.turn("Where's my order? jane@example.com, #W002", (step) => steps.push(step))
 
-    expect(steps).toEqual([{ step: 'model' }, { step: 'tool', name: 'lookup_order', status: 'checking your order...' }, { step: 'model' }])
+    expect(steps.filter(isSlow)).toEqual([{ step: 'model' }, { step: 'tool', name: 'lookup_order', status: 'checking your order...' }, { step: 'model' }])
   })
 
   it('reports the model call before the model is called', async () => {
@@ -221,11 +225,50 @@ describe('what a turn reports while it runs', () => {
   // There is no such tool, so there is no status phrase to show.
   it('reports no tool step when the model asks for a tool that does not exist', async () => {
     const { agent } = setup(callsTool('track_package', {}), says('trail_buddy', 'I need your email and order number.'))
-    const steps: unknown[] = []
+    const steps: Step[] = []
 
     await agent.turn('track my package', (step) => steps.push(step))
 
-    expect(steps).toEqual([{ step: 'model' }, { step: 'model' }])
+    expect(steps.filter(isSlow)).toEqual([{ step: 'model' }, { step: 'model' }])
+  })
+})
+
+// --trace prints what happened inside a turn. The loop reports each thing once it is known,
+// with the exact text the model was sent, so the trace cannot say something else.
+describe('what a turn reports for the trace', () => {
+  const traced = (steps: Step[]) => steps.filter((s) => s.step !== 'model' && s.step !== 'tool')
+
+  it('reports a tool call with its arguments and the result sent back to the model', async () => {
+    const { agent } = setup(callsTool('lookup_order', GOOD_ARGS), says('trail_buddy', 'Delivered!'))
+    const steps: Step[] = []
+
+    await agent.turn("Where's my order? jane@example.com, #W002", (step) => steps.push(step))
+
+    expect(traced(steps)).toEqual([{ step: 'tool_result', name: 'lookup_order', args: JSON.stringify(GOOD_ARGS), result: JSON.stringify(LOOKUP_RESULT) }])
+  })
+
+  it('reports a tool call that was corrected, with what the model was told', async () => {
+    const { agent } = setup(callsTool('track_package', {}), says('trail_buddy', 'I need your email and order number.'))
+    const steps: Step[] = []
+
+    await agent.turn('track my package', (step) => steps.push(step))
+
+    expect(traced(steps)).toEqual([{ step: 'tool_result', name: 'track_package', args: '{}', result: 'There is no tool named track_package. The tools are lookup_order.' }])
+  })
+
+  it('reports a rejected reply with the reply and what the model was told', async () => {
+    const { agent } = setup(says('trail_buddy', 'That pack is $49.99!'), says('trail_buddy', 'That pack is a good one!'))
+    const steps: Step[] = []
+
+    await agent.turn('how much is it?', (step) => steps.push(step))
+
+    expect(traced(steps)).toEqual([
+      {
+        step: 'rejected',
+        reply: JSON.stringify({ feeling: 'fine', mood: 'trail_buddy', reply: 'That pack is $49.99!' }),
+        told: expect.stringMatching(/^That reply was not sent\. Problem: .*price.*Write the reply again in the same mood with that fixed\.$/),
+      },
+    ])
   })
 })
 
