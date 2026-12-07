@@ -2,8 +2,9 @@
 
 Status: draft for audit, 2026-11-28. No ticket has been started.
 
-Eleven tickets, in build order. Tickets 1 to 5 and 8 need no API key. Tickets 6, 7, and 10
-need a working key for their live checks.
+Twelve tickets, in build order, except that ticket 12 is built straight after ticket 9.
+Tickets 1 to 5 and 8 need no API key. Tickets 6, 7, 10, and 12 need a working key for their
+live checks.
 
 | # | Ticket | Depends on | Needs key |
 | --- | --- | --- | --- |
@@ -18,6 +19,7 @@ need a working key for their live checks.
 | 9 | CLI and trace | 6 | no |
 | 10 | Simulations, README, CoderPad check | all | yes |
 | 11 | Logo and styled prompt | 9 | no |
+| 12 | Reply layout | 9 | yes |
 
 ## 1. Project scaffold
 
@@ -328,3 +330,43 @@ clear message.
 **Done when:** a spec shows piped output has no escape codes and the mark's 18 rows, a
 manual run shows the bloom, and the bloom has been tried in CoderPad's terminal. If
 CoderPad garbles the cursor movement, ship the static green mark there.
+
+## 12. Reply layout
+
+**Goal:** a reply reads like a message in a chat app: short blocks with space between them,
+and a list where there is a list. Added 2026-12-07, built after ticket 9.
+
+Measured on 2026-12-07 against the live model, order #W002, 10 runs: no reply put the two
+items on their own lines, and one put the tracking link on its own line. With a `list_items`
+hint added by a scratch script, all 10 listed the items, and blank lines stayed patchy.
+
+- A new `list_items` play on every successful order lookup. Its hint asks for one line with
+  the order status, then each item name on its own line starting with `- `, then the rest,
+  with a blank line between the three parts. Code attaches it, as with every play, and it
+  is the first play in the list.
+- The table "Expected plays for every order in the dataset" in `docs/TRIGGERS.md` gains
+  `list_items` on every row, and that table is the failing test.
+- One line in the "Reply format" section of the system prompt, for every reply: short
+  paragraphs with a blank line between them, and any list one item per line starting with
+  `- `. The prompt's "no Markdown" rule stays, with `- ` named as the one exception,
+  because a terminal shows `**` and `#` as typed.
+- The CLI prints a blank line after each reply, so each `You:` and `Scout:` block stands
+  apart. This part is code and is tested in `src/chat.test.ts`.
+- No reply check rejects a badly laid-out reply. A rejection costs a second model call,
+  and layout is not worth one.
+
+The target, from the order above:
+
+```text
+Order #W002 is in transit:
+
+- Pol's Peregrine Pathfinder Plane
+- Ishmeet's Jetpack
+
+Quite the adventure duo! Track its journey here:
+https://tools.usps.com/go/TrackConfirmAction?tLabels=TRK987654321
+```
+
+**Done when:** the play's test passes, and `.amp/in/orb-backup/layout_probe.ts` shows, over
+20 live runs each, the items listed with `- ` for an order lookup and a blank line between
+paragraphs for a product recommendation. The numbers go in the ADR entry.
