@@ -497,4 +497,8 @@ text. It was not given a look at the order data, because a free check that told 
 numbers from unknown ones would let someone narrow down a valid number without spending an
 attempt. Order data is read in one place, inside `lookup_order`, where a wrong pair and an
 unknown number get the same refusal and both count. Tradeoff: a customer who mistypes their
-order number spends an attempt to find out.
+order number spends an attempt to find out. While the tool is held back the model is sent a
+note saying why and what to do, and the note is never kept in the conversation. Without the
+note the model called `search_products` with "order status" in 26 of 40 runs. With it, 0 of
+40. The note says to answer anything else as usual, because a first wording made Scout ask
+for an email in reply to "hi there".

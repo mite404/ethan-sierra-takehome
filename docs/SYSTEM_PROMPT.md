@@ -143,6 +143,14 @@ the same note, and the tools stay offered:
 That reply was not sent. Problem: the customer asked about "jetpack", and search_products has not looked for it. Call search_products before you reply. Write the reply again in the same mood with that fixed.
 ```
 
+A tool that is held back. `lookup_order` is left off the tool list until the customer has
+typed an email and an order number. While it is held back, this is sent as a system message
+after the conversation, and it is never kept in the conversation:
+
+```text
+lookup_order is not offered yet, because the customer has not given both an email address and an order number. If they ask about an order, ask for the one that is missing, without calling a tool. If they ask about anything else, answer that as usual.
+```
+
 ## 4. Apology response the customer sees when a retry also fails
 
 This covers a failed check, a refusal, and cut-off output. It is plain on purpose.
