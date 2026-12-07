@@ -331,4 +331,35 @@ describe('a model call that fails', () => {
       { role: 'user', content: 'Do you sell skis?' },
     ])
   })
+
+  // The lookup already ran and may have counted against the customer, so the model must still
+  // see it on the next turn. Forgetting it would leave the tool and the model disagreeing (ADR 44).
+  it('keeps the turn once a tool has run, so the next turn still sees what the tool returned', async () => {
+    const lookup = defineTool({
+      name: 'lookup_order',
+      description: 'Looks up one order.',
+      status: 'checking your order...',
+      schema: z.strictObject({ email: z.string(), orderNumber: z.string() }),
+      run: () => LOOKUP_RESULT,
+    })
+    const requests: ModelRequest[] = []
+    const script = [callsTool('lookup_order', GOOD_ARGS), new Error('socket hang up'), says('trail_buddy', 'Delivered! 🏔️')]
+    const model: Model = (request) => {
+      requests.push(structuredClone(request))
+      const next = script[requests.length - 1]
+      return next instanceof Error ? Promise.reject(next) : Promise.resolve(next)
+    }
+    const agent = createAgent({ model, tools: [lookup], systemPrompt: SYSTEM_PROMPT })
+
+    await expect(agent.turn("Where's my order?")).rejects.toThrow('socket hang up')
+    await agent.turn('Are you there?')
+
+    expect(requests[2].messages).toEqual([
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: "Where's my order?" },
+      { role: 'assistant', content: null, tool_calls: [expect.objectContaining({ function: { name: 'lookup_order', arguments: JSON.stringify(GOOD_ARGS) } })] },
+      { role: 'tool', tool_call_id: 'call_1', content: JSON.stringify(LOOKUP_RESULT) },
+      { role: 'user', content: 'Are you there?' },
+    ])
+  })
 })
