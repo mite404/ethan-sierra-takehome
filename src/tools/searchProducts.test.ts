@@ -221,6 +221,25 @@ describe('the product the customer named', () => {
   it('does not treat a vague word as a product the store lacks', () => {
     expect(search('gadgets', 'browsing', ['High-Tech'], undefined, 'gadgets').skus).toEqual([HAIRBRUSH, JETPACK, CLOAK])
   })
+
+  // Seen live on 2026-12-07: the model sometimes wrote a catalog tag as the product, such as
+  // "Food & Beverage" or "outdoor gear". A tag is a shelf, not a thing to buy. Every tag is in
+  // the word index, so it always passed as "the store sells this" and then counted as query
+  // words. A tag in the product box is read as a tag, with no product named.
+  it.each(['Outdoor Gear', 'outdoor gear'])('does not let the tag %j, written as the product, stand in for a product', (product) => {
+    const { skus, playNames } = search('stove', 'specific', [], undefined, product)
+
+    expect(skus).toEqual([])
+    expect(playNames).toEqual(['ask_one_question'])
+  })
+
+  it('lists the products on that shelf when a tag is written as the product and the query is empty', () => {
+    expect(search('', 'browsing', [], undefined, 'Food & Beverage').skus).toEqual([ENERGY_DRINK, PROTEIN_BARS])
+  })
+
+  it('still ranks that shelf by the query', () => {
+    expect(search('snack', 'browsing', [], undefined, 'food & beverage').skus).toEqual([PROTEIN_BARS, ENERGY_DRINK])
+  })
 })
 
 describe('plays', () => {
