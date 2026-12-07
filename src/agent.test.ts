@@ -243,7 +243,7 @@ describe('a reply that breaks a rule', () => {
   it('goes back to the model with the reason, and a fixed second answer is used', async () => {
     const { agent, requests } = setup(says('trail_buddy', 'That pack is $49.99!'), says('trail_buddy', 'That pack is a good one!'))
 
-    const result = await agent.turn('how much is the backpack?')
+    const result = await agent.turn('how much is it?')
 
     const messages = requests[1].messages
     expect(result).toEqual({ mood: 'trail_buddy', reply: 'That pack is a good one!' })
@@ -253,7 +253,7 @@ describe('a reply that breaks a rule', () => {
   it('returns the apology response when the second answer breaks a rule too', async () => {
     const { agent, requests } = setup(says('trail_buddy', 'That pack is $49.99!'))
 
-    const result = await agent.turn('how much is the backpack?')
+    const result = await agent.turn('how much is it?')
 
     expect(result).toEqual({ mood: null, reply: APOLOGY_RESPONSE })
     expect(requests).toHaveLength(2)
@@ -311,6 +311,104 @@ describe('a reply that breaks a rule', () => {
   })
 })
 
+// Seen live on 2026-12-07: asked "do you have a jetpack?", the model sometimes answered "No
+// jetpacks in our catalog yet" without calling a tool. The Jetpack is in the catalog. The
+// prompt asks for a search, and this makes the loop insist on one.
+describe('a reply about a product nothing has looked up', () => {
+  const JETPACK_FOUND = { facts: { matches: [{ name: "Ishmeet's Jetpack" }] }, plays: [] }
+  const NOTHING_FOUND = { facts: { matches: [] }, plays: [] }
+  const BACKPACK_ORDER = { facts: { status: 'delivered', items: [{ name: "Bhavish's Backcountry Blaze Backpack" }] }, plays: [] }
+
+  // Like setup(), with a stand-in search tool next to the stand-in order lookup.
+  function setupWithSearch(...script: ModelResponse[]) {
+    const search = defineTool({
+      name: 'search_products',
+      description: 'Searches the catalog.',
+      status: 'searching...',
+      schema: z.strictObject({ query: z.string() }),
+      run: ({ query }) => (query.includes('jetpack') ? JETPACK_FOUND : NOTHING_FOUND),
+    })
+    const lookup = defineTool({
+      name: 'lookup_order',
+      description: 'Looks up one order.',
+      status: 'checking your order...',
+      schema: z.strictObject({ email: z.string(), orderNumber: z.string() }),
+      run: () => BACKPACK_ORDER,
+    })
+    const requests: ModelRequest[] = []
+    const model: Model = (request) => {
+      requests.push(structuredClone(request))
+      return Promise.resolve(script[Math.min(requests.length, script.length) - 1])
+    }
+    return { agent: createAgent({ model, tools: [lookup, search], systemPrompt: SYSTEM_PROMPT }), requests }
+  }
+
+  it('is not sent when the customer named a product and the model called no tool, and the model is told to search', async () => {
+    const { agent, requests } = setupWithSearch(
+      says('trail_buddy', 'No jetpacks in our catalog yet.'),
+      callsTool('search_products', { query: 'jetpack' }),
+      says('trail_buddy', "Yes, we have Ishmeet's Jetpack."),
+    )
+
+    const result = await agent.turn('do you have a jetpack?')
+
+    expect(result.reply).toBe("Yes, we have Ishmeet's Jetpack.")
+    const told = requests[1].messages
+    expect(told[told.length - 1].content).toMatch(/^That reply was not sent\. Problem: .*jetpack.*search_products/i)
+    expect(requests).toHaveLength(3)
+  })
+
+  it('is sent when a search in an earlier turn already returned that product', async () => {
+    const { agent, requests } = setupWithSearch(
+      callsTool('search_products', { query: 'jetpack' }),
+      says('trail_buddy', "Yes, we have Ishmeet's Jetpack."),
+      says('trail_buddy', 'The Jetpack is in stock.'),
+    )
+    await agent.turn('do you have a jetpack?')
+
+    const result = await agent.turn('is the jetpack in stock?')
+
+    expect(result.reply).toBe('The Jetpack is in stock.')
+    expect(requests).toHaveLength(3)
+  })
+
+  it('is sent when the order looked up this turn has that product on it', async () => {
+    const { agent, requests } = setupWithSearch(callsTool('lookup_order', GOOD_ARGS), says('trail_buddy', 'Your backpack order was delivered.'))
+
+    const result = await agent.turn('where is my backpack? jane@example.com, #W002')
+
+    expect(result.reply).toBe('Your backpack order was delivered.')
+    expect(requests).toHaveLength(2)
+  })
+
+  // An order lookup answers the order question. It says nothing about a product that is
+  // not on the order, so only search_products counts as checking the catalog.
+  it('is not sent when the only tool called was an order lookup that does not have the product', async () => {
+    const { agent, requests } = setupWithSearch(
+      callsTool('lookup_order', GOOD_ARGS),
+      says('trail_buddy', 'Your order was delivered. No jetpacks here, though.'),
+      callsTool('search_products', { query: 'jetpack' }),
+      says('trail_buddy', "Your order was delivered, and yes, we have Ishmeet's Jetpack."),
+    )
+
+    const result = await agent.turn('where is my order? jane@example.com, #W002. also, do you sell a jetpack?')
+
+    expect(result.reply).toBe("Your order was delivered, and yes, we have Ishmeet's Jetpack.")
+    const told = requests[2].messages
+    expect(told[told.length - 1].content).toMatch(/^That reply was not sent\. Problem: .*jetpack.*search_products/i)
+  })
+
+  // The search ran and did not return the product. Asking for another search would loop.
+  it('is sent when search_products ran this turn, even if it did not find the product', async () => {
+    const { agent, requests } = setupWithSearch(callsTool('search_products', { query: 'rocket' }), says('trail_buddy', 'Nothing like that on the shelf.'))
+
+    const result = await agent.turn('do you have a jetpack?')
+
+    expect(result.reply).toBe('Nothing like that on the shelf.')
+    expect(requests).toHaveLength(2)
+  })
+})
+
 describe('a model call that fails', () => {
   // A rate limit or a dropped connection. The customer sees one line and asks again, so the
   // message that never got an answer must not be sent a second time.
@@ -322,13 +420,13 @@ describe('a model call that fails', () => {
     }
     const agent = createAgent({ model, tools: [], systemPrompt: SYSTEM_PROMPT })
 
-    await expect(agent.turn('Do you sell skis?')).rejects.toThrow('429 rate limited')
-    const result = await agent.turn('Do you sell skis?')
+    await expect(agent.turn('Do you ship to Canada?')).rejects.toThrow('429 rate limited')
+    const result = await agent.turn('Do you ship to Canada?')
 
     expect(result.reply).toBe('We do! 🎿')
     expect(requests[1].messages).toEqual([
       { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user', content: 'Do you sell skis?' },
+      { role: 'user', content: 'Do you ship to Canada?' },
     ])
   })
 
