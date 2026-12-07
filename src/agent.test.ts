@@ -310,3 +310,25 @@ describe('a reply that breaks a rule', () => {
     expect(requests).toHaveLength(3)
   })
 })
+
+describe('a model call that fails', () => {
+  // A rate limit or a dropped connection. The customer sees one line and asks again, so the
+  // message that never got an answer must not be sent a second time.
+  it("passes the failure on and forgets the customer's message, so asking again sends it once", async () => {
+    const requests: ModelRequest[] = []
+    const model: Model = (request) => {
+      requests.push(structuredClone(request))
+      return requests.length === 1 ? Promise.reject(new Error('429 rate limited')) : Promise.resolve(says('trail_buddy', 'We do! 🎿'))
+    }
+    const agent = createAgent({ model, tools: [], systemPrompt: SYSTEM_PROMPT })
+
+    await expect(agent.turn('Do you sell skis?')).rejects.toThrow('429 rate limited')
+    const result = await agent.turn('Do you sell skis?')
+
+    expect(result.reply).toBe('We do! 🎿')
+    expect(requests[1].messages).toEqual([
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: 'Do you sell skis?' },
+    ])
+  })
+})
