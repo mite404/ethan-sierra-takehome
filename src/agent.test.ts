@@ -130,6 +130,8 @@ describe('one turn', () => {
 // 25 runs with an email it made up, and each refused lookup cost the customer an attempt. A
 // tool the model is not offered cannot be called, so the loop leaves it off the list.
 describe('a tool that says when it may be offered', () => {
+  const NOT_READY_NOTE = 'lookup_order is not offered yet: the customer has not typed "ready". Ask them to.'
+
   // A stand-in that may be offered once the customer has typed the word "ready".
   function setupWithGatedTool(...script: ModelResponse[]) {
     const seen: string[][] = [] // what the tool was shown each time it was asked
@@ -139,6 +141,7 @@ describe('a tool that says when it may be offered', () => {
       status: 'checking your order...',
       schema: z.strictObject({}),
       run: () => LOOKUP_RESULT,
+      notOfferedNote: NOT_READY_NOTE,
       offeredWhen: (customerSaid) => {
         seen.push([...customerSaid])
         return customerSaid.some((message) => message.includes('ready'))
@@ -168,6 +171,29 @@ describe('a tool that says when it may be offered', () => {
 
     expect(requests[1].tools).toMatchObject([{ function: { name: 'lookup_order' } }])
     expect(seen.at(-1)).toEqual(['I am ready', 'where is my order?'])
+  })
+
+  // Seen live on 2026-12-07: with lookup_order left off and no reason given, the model called
+  // search_products with "order status" in 26 of 40 runs before asking for the missing detail.
+  it('tells the model why the tool is not offered, as the last message of the request', async () => {
+    const { agent, requests } = setupWithGatedTool(says('trail_buddy', 'Say the word.'))
+
+    await agent.turn('where is my order?')
+
+    expect(requests[0].messages).toEqual([
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: 'where is my order?' },
+      { role: 'system', content: NOT_READY_NOTE },
+    ])
+  })
+
+  it('drops the reason once the tool is offered, and never keeps it in the conversation', async () => {
+    const { agent, requests } = setupWithGatedTool(says('trail_buddy', 'Say the word.'), says('trail_buddy', 'Got it.'))
+    await agent.turn('where is my order?')
+
+    await agent.turn('I am ready')
+
+    expect(requests[1].messages.map((m) => m.content)).not.toContain(NOT_READY_NOTE)
   })
 })
 

@@ -38,6 +38,14 @@ describe('when the tool may be offered to the model', () => {
     expect(createLookupOrder().offeredWhen(customerSaid)).toBe(false)
   })
 
+  it('says why it is not offered, naming both details the customer must give', () => {
+    const note = createLookupOrder().notOfferedNote
+
+    expect(note).toMatch(/^lookup_order is not offered yet/)
+    expect(note).toMatch(/email/)
+    expect(note).toMatch(/order number/)
+  })
+
   it.each([
     ['both in one message', [`where is order #W001? ${JOHN}`]],
     ['the order number first and the email in a later message', ['has order #W001 shipped yet?', JOHN]],
