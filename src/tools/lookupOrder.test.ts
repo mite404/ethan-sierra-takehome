@@ -56,6 +56,28 @@ describe('when the tool may be offered to the model', () => {
   })
 })
 
+describe('closing the chat', () => {
+  it('leaves the chat open after two refused lookups, and closes it on the third', () => {
+    const session = newSession()
+    const tool = createLookupOrder(session)
+
+    lookup(tool, JOHN, '#W999')
+    lookup(tool, JOHN, '#W998')
+    expect(session.closed).toBe(false)
+
+    lookup(tool, JOHN, '#W997')
+    expect(session.closed).toBe(true)
+  })
+
+  it('leaves the chat open after a lookup that worked', () => {
+    const session = newSession()
+
+    lookup(createLookupOrder(session), JOHN, '#W001')
+
+    expect(session.closed).toBe(false)
+  })
+})
+
 describe('the session remembers who was verified', () => {
   it('holds the email after a successful lookup, tidied up', () => {
     const session = newSession()

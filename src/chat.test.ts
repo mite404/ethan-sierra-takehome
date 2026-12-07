@@ -1,5 +1,6 @@
 import { createAgent } from './agent'
 import { runChat } from './chat'
+import { newSession } from './session'
 
 // The chat is tested offline with three fakes: typed lines stand in for the keyboard, an
 // array stands in for the screen, and a scripted model stands in for OpenAI. Scout itself is
@@ -23,13 +24,15 @@ const says = (reply: string) => ({
 
 // Starts a chat where the customer types `typed`, one line per prompt, then presses Ctrl+D.
 // The model answers with `replies` in order. An Error in the list is a call that failed.
-function setup(typed: string[], replies: (string | Error)[] = []) {
+function setup(typed: string[], replies: (string | Error)[] = [], closesOnCall = 0) {
   const screen: string[] = [] // every line printed
   const log: string[] = [] // every line written for whoever runs the app, not for the customer
   const prompts: string[] = [] // every prompt shown before a line is typed
   const requests: ModelRequest[] = []
+  const session = newSession()
   const model: Model = (request) => {
     requests.push(structuredClone(request))
+    if (closesOnCall === requests.length) session.closed = true // stands in for lookup_order closing the chat
     const reply = replies[requests.length - 1]
     return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(says(reply))
   }
@@ -37,6 +40,7 @@ function setup(typed: string[], replies: (string | Error)[] = []) {
 
   const chat = runChat({
     agent: createAgent({ model, tools: [], systemPrompt: 'You are Scout.' }),
+    session,
     print: (line) => screen.push(line),
     log: (line) => log.push(line),
     // A typed line, or null once the customer has pressed Ctrl+D
@@ -160,6 +164,18 @@ describe('a model call that still fails after its retries', () => {
     await expect(chat).rejects.toMatchObject({ status: 401, message: 'OpenAI 401: Incorrect API key provided: sk-****WXYZ.' })
 
     expect(screen).toEqual([GREETING])
+    expect(prompts).toHaveLength(1)
+  })
+})
+
+// After three order lookups that matched nothing, lookup_order closes the chat (ADR 25).
+describe('a chat that a tool has closed', () => {
+  it("prints Scout's reply, which says why, then stops without asking for another line", async () => {
+    const { chat, screen, prompts } = setup(['try #W009 then', 'hello?'], ['That was the third try, so I am closing this chat.'], 1)
+
+    await chat
+
+    expect(screen).toEqual([GREETING, 'Scout: That was the third try, so I am closing this chat.'])
     expect(prompts).toHaveLength(1)
   })
 })
