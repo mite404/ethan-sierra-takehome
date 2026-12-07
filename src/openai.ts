@@ -46,9 +46,13 @@ function parseJson(text: string): unknown {
 }
 
 // A response that is not OK → the error to throw, in OpenAI's own words when it sent any
-async function failureFrom(response: Response): Promise<OpenAIError> {
+// OpenAI repeats a rejected key back: a long one already masked, a short one whole. The whole
+// key is cut to its last four characters, enough to tell which key it was.
+async function failureFrom(response: Response, apiKey: string): Promise<OpenAIError> {
   const said = failureSchema.safeParse(parseJson(await response.text())) // body → { error: { message } }, or not
-  const detail = said.success ? `: ${said.data.error.message}` : ''
+  const words = said.success ? said.data.error.message : ''
+  const safe = apiKey ? words.split(apiKey).join(`sk-****${apiKey.slice(-4)}`) : words // whole key → masked key
+  const detail = safe ? `: ${safe}` : ''
   return new OpenAIError(`OpenAI ${response.status}${detail}`, response.status)
 }
 
@@ -78,7 +82,7 @@ export function createOpenAIModel(options: { apiKey: string; fetch?: typeof fetc
     }).catch((cause: unknown) => {
       throw new OpenAIError(`OpenAI could not be reached: ${cause instanceof Error ? cause.message : String(cause)}`, null)
     })
-    if (!response.ok) throw await failureFrom(response)
+    if (!response.ok) throw await failureFrom(response, options.apiKey)
 
     const answer = answerSchema.safeParse(parseJson(await response.text())) // body → the parts the loop reads
     if (!answer.success) throw new OpenAIError(`OpenAI ${response.status}: the answer was not in the shape the app reads`, response.status)
