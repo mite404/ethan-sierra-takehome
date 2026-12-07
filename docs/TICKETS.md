@@ -236,7 +236,9 @@ check shows an angry message with no tool call still returns `calm_direct`.
   every problem it finds. The loop passes it every tool result of the session.
 - Any mood: no `$` amount; any discount code or URL must appear in a tool result from
   this session. A code is a run of capitals and digits, six characters or more, with at
-  least one of each. A time range such as `8-10AM` or `8AM-10AM` is not a code, and
+  least one of each. A URL is anything starting `http://`, `https://` or `www.` in any
+  case, or a bare domain followed by a path. A time range such as `8-10AM` or
+  `8AM-10AM` is not a code, and
   neither is a word in the item number shape such as `SOBP009`.
 - `calm_direct`: no exclamation mark, no emoji, and no catalog product unless it is on the
   customer's order or a search returned it as a match. A pairing is never allowed
