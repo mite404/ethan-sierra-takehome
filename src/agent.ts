@@ -39,6 +39,9 @@ type ModelResponse = { choices: Choice[] }
 const rejectedNote = (problem: string, sameMood: boolean) =>
   `That reply was not sent. Problem: ${problem}. Write the reply again${sameMood ? ' in the same mood' : ''} with that fixed.`
 
+// What a turn is about to do, reported before it starts so the CLI can show it while it waits.
+type Step = { step: 'model' } | { step: 'tool'; name: string; status: string }
+
 // What one turn hands back. `mood` is null only for the apology response.
 type TurnResult = { mood: Reply['mood'] | null; reply: string }
 
@@ -102,10 +105,12 @@ export function createAgent(options: {
      * Runs one turn: one customer message in, one reply out. Tool calls the model asks for
      * are run in between. A reply that cannot be read or that breaks a rule in src/checks.ts
      * is sent back once with the reason. A turn the model cannot finish returns the apology response.
+     * @param report Called with each slow step just before it starts: every model call, and
+     * every call to a tool that exists, with that tool's own status phrase.
      * @throws Whatever `options.model` throws, such as a network failure. When no tool has run
      * yet in the turn, the customer's message is forgotten first, so asking again sends it once.
      */
-    async turn(customerMessage: string): Promise<TurnResult> {
+    async turn(customerMessage: string, report: (step: Step) => void = () => {}): Promise<TurnResult> {
       const turn = newTurn(options.tools) // strikes start at zero each turn
       history.push({ role: 'user', content: customerMessage })
       let badReplies = 0
@@ -126,6 +131,7 @@ export function createAgent(options: {
           .tools()
           .filter((tool) => !ready.includes(tool) && tool.notOfferedNote)
           .map((tool) => ({ role: 'system', content: tool.notOfferedNote }))
+        report({ step: 'model' })
         const response = await options.model(requestFor([system, ...history, ...heldBack, ...correction], offered)).catch((error: unknown) => {
           // Nothing but the customer's message was added this turn, so the turn is forgotten.
           // Once a tool has run the turn stays, because the tool remembers what it did (ADR 44).
@@ -137,6 +143,8 @@ export function createAgent(options: {
         // A tool call always wins: any text sent alongside it is dropped (ADR 31).
         const call = choice.message.tool_calls?.[0]
         if (call) {
+          const tool = options.tools.find((t) => t.name === call.function.name) // undefined when the model made the name up
+          if (tool) report({ step: 'tool', name: tool.name, status: tool.status })
           const result = turn.dispatch(call.function.name, call.function.arguments) // call → { facts, plays } JSON, or a correction
           toolResults.push(result)
           toolsCalled.push(call.function.name)
