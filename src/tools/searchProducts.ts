@@ -55,10 +55,20 @@ const withJoinedPairs = (query: string) => {
 // never removes one the query names (ADR 40). When the query has words and none of them
 // hits any product, nothing matches: the customer named something the store does not
 // sell, and a guessed tag must not answer that with unrelated products (ADR 46).
-// ponytail: keyword match with naive suffix stripping, no synonyms ("bag" misses the Backpack). Upgrade to embeddings.
-function rankProducts(query: string, tags: string[]): Product[] {
-  const queryWords = [...wordsIn(withJoinedPairs(query))]
-  const querySkus = new Set(query.toUpperCase().match(/[A-Z0-9]+/g) ?? []) // a SKU matches whole, ignoring case
+// The model also names the one thing the customer wants to buy. When that has words and no
+// product mentions any of them, nothing matches, even if another query word hits: in "stove
+// for the trail" the trail is the setting, and only the model can tell (ADR 47).
+// ponytail: keyword match with naive suffix stripping, no synonyms ("bag" misses the Backpack, and
+// as the named product it now returns nothing). Upgrade: saved synonyms per product, then embeddings.
+function rankProducts(query: string, product: string, tags: string[]): Product[] {
+  const productWords = [...wordsIn(withJoinedPairs(product))]
+  const productSkus: string[] = product.toUpperCase().match(/[A-Z0-9]+/g) ?? []
+  const sold = INDEX.some(({ product: p, words }) => productWords.some((w) => words.has(w)) || productSkus.includes(p.SKU))
+  if (productWords.length > 0 && !sold) return []
+
+  // The product's words rank too, so the product the customer named comes first.
+  const queryWords = [...new Set([...wordsIn(withJoinedPairs(query)), ...productWords])]
+  const querySkus = new Set([...(query.toUpperCase().match(/[A-Z0-9]+/g) ?? []), ...productSkus]) // a SKU matches whole, ignoring case
 
   const scored = INDEX.map(({ product, words }) => ({
     product,
@@ -91,6 +101,9 @@ export function createSearchProducts() {
       query: z
         .string()
         .describe('Keywords for what the customer wants, such as "backpack hiking" or a product name. Use product words, not the whole sentence.'),
+      product: z.string().describe(
+        'The one thing the customer wants to buy, without where or how they will use it: "stove" for "a stove for the trail". Pass an empty string when they named no kind of product.',
+      ),
       tags: z
         .array(z.enum(CATALOG_TAGS))
         .describe('Catalog tags that fit what the customer wants, chosen from the allowed list. Pass an empty list when none clearly fits.'),
@@ -98,8 +111,8 @@ export function createSearchProducts() {
         .enum(['browsing', 'specific'])
         .describe('"browsing" when the customer is unsure or exploring; "specific" when they named a product or a clear need.'),
     }),
-    run: ({ query, tags, intent }) => {
-      const matches = rankProducts(query, tags) // (query, tags) → Product[]
+    run: ({ query, product, tags, intent }) => {
+      const matches = rankProducts(query, product, tags) // (query, product, tags) → Product[]
 
       // A pairing is held only when it may be offered: a specific search, once per session.
       const top = matches[0]
