@@ -5,7 +5,12 @@ import type { replySchema } from './prompts'
 type Reply = Pick<z.infer<typeof replySchema>, 'mood' | 'reply'> // the parts the checks read
 
 const PRICE = /\$\s?\d/ // '$49.99', '$ 5'
-const LINK = /https?:\/\/\S+/g
+// Anything a customer or a terminal treats as a link: 'https://a.example/x', 'HTTPS://a.example',
+// 'www.a.example', and a bare domain with a path such as 'a.example/x'. An email address and
+// '4.5/5' are not links.
+// ponytail: a bare domain with no path and no www ('a.example') is not spotted, because
+// 'soon.Onward' has the same shape. Catching it needs a list of real domain endings.
+const LINK = /(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\/\S*/gi
 const AFTER_LINK = /[.,;:!?)\]'"]+$/ // punctuation that follows a link and is not part of it
 const CODE_SHAPED = /[A-Z0-9]+(?:-[A-Z0-9]+)*/g // 'RISER10-K7QM', 'SAVE20NOW', and also 'I' and '10'
 const MIN_CODE_LENGTH = 6 // an order number such as W001 is shorter, so it is never taken for a code
