@@ -40,6 +40,7 @@ function messageToSend(line: string, offered: string | null): string | null {
  * and every trace line.
  * @param options.trace Also logs what happened inside each turn: every tool call with its
  * result, every rejected reply with what the model was told, and the mood of the reply.
+ * When the chat ends it logs every promo code the session issued.
  * @throws The failure of a model call whose API key was rejected.
  */
 export async function runChat(options: {
@@ -93,7 +94,8 @@ export async function runChat(options: {
     offered = null
     if (toSend === null) continue
     if (!(await answered(toSend))) offered = toSend
-    if (options.session.closed) return
+    if (options.session.closed) break
   }
-  options.print(GOODBYE)
+  if (!options.session.closed) options.print(GOODBYE) // a tool that closed the chat has had Scout say why
+  trace(`issued codes: ${JSON.stringify(options.session.issuedCodes)}`)
 }

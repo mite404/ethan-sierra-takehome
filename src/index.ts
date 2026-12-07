@@ -49,10 +49,19 @@ async function main() {
   const apiKey = process.env.OPENAI_API_KEY
   if (!apiKey) stop(MISSING_KEY)
 
+  const trace = process.argv.includes('--trace')
   const session = newSession() // one per run, shared by the tools
   const agent = createAgent({
     systemPrompt: SYSTEM_PROMPT,
-    model: createOpenAIModel({ apiKey }),
+    model: createOpenAIModel({
+      apiKey,
+      // The status line is erased first, so the two never share a line.
+      onRetry: (cause) => {
+        if (!trace) return
+        showStatus(null)
+        console.error(`[trace] retry: ${cause}`)
+      },
+    }),
     tools: [createLookupOrder(session), createSearchProducts(), createEarlyRisers(() => new Date(), session)],
   })
 
@@ -67,7 +76,7 @@ async function main() {
       agent,
       session,
       showStatus,
-      trace: process.argv.includes('--trace'),
+      trace,
       print: (line) => console.log(line),
       log: (line) => console.error(line),
       ask: async (prompt) => {

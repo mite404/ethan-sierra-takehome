@@ -58,7 +58,7 @@ async function failureFrom(response: Response, apiKey: string): Promise<OpenAIEr
 
 // A lost connection, a rate limit, and a server error may pass on their own. A bad request
 // or a rejected key fails the same way every time, so trying again only delays the cause.
-const mayPass = (error: unknown) => error instanceof OpenAIError && (error.status === null || error.status === 429 || error.status >= 500)
+const mayPass = (error: unknown): error is OpenAIError => error instanceof OpenAIError && (error.status === null || error.status === 429 || error.status >= 500)
 
 /**
  * Makes the model function the agent loop calls: one request to OpenAI's Chat Completions
@@ -66,10 +66,12 @@ const mayPass = (error: unknown) => error instanceof OpenAIError && (error.statu
  * all, so the caller only sees a failure that lasted.
  * @param options.fetch Sends the HTTP request. Tests pass a fake.
  * @param options.wait Pauses between tries. Tests pass a fake, so they do not really wait.
+ * @param options.onRetry Called with the cause of each failed try that is tried again. The
+ * last try is never reported here, because its failure is thrown.
  * @returns A function that throws an Error with a `status`: OpenAI's HTTP status, or null
  * when OpenAI could not be reached. Its message carries what OpenAI said went wrong.
  */
-export function createOpenAIModel(options: { apiKey: string; fetch?: typeof fetch; wait?: (ms: number) => Promise<void> }): Model {
+export function createOpenAIModel(options: { apiKey: string; fetch?: typeof fetch; wait?: (ms: number) => Promise<void>; onRetry?: (cause: string) => void }): Model {
   const send = options.fetch ?? fetch
   const wait = options.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
 
@@ -95,6 +97,7 @@ export function createOpenAIModel(options: { apiKey: string; fetch?: typeof fetc
         return await callOnce(request)
       } catch (error) {
         if (!mayPass(error)) throw error
+        options.onRetry?.(error.message)
         await wait(pause)
       }
     }
