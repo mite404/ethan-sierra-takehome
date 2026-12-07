@@ -5,29 +5,65 @@ import type { createAgent } from './agent'
 const GREETING = "Scout here, from Sierra Outfitters. 🏔️ Ask me about an order or our gear. Type 'quit' when you're done."
 const GOODBYE = 'Happy trails!'
 const PROMPT = 'You: '
+// Plain on purpose, and never holds the cause: that goes to the log.
+const RETRY_OFFER = 'Scout: Sorry, I lost my connection for a moment. Would you like me to retry? (y/n)'
+
+// A rejected API key fails the same way on every message, so the chat cannot carry on.
+const keyWasRejected = (error: unknown) => error instanceof Error && 'status' in error && error.status === 401
+
+// (typed line, the message a retry was just offered for) → the message to send, or null for
+// none. Right after an offer, 'y' means the offered message and 'n' means nothing. Anything
+// else, and every line when no offer is open, is a message of its own.
+function messageToSend(line: string, offered: string | null): string | null {
+  if (offered === null) return line
+  const answer = line.toLowerCase()
+  if (answer === 'n' || answer === 'no') return null
+  return answer === 'y' || answer === 'yes' ? offered : line
+}
 
 /**
  * Runs one chat from the greeting to the goodbye: asks for a line, hands it to Scout, prints
  * the reply, and repeats. It ends when the customer types `quit` or closes the input.
+ * When a model call fails, the customer is offered a retry: `y` sends the same message
+ * again, `n` drops it, and anything else is taken as a new message.
  * @param options.ask Shows the prompt and waits for one typed line. Resolves to null once
  * the input is closed, such as by Ctrl+D.
  * @param options.print Prints one line for the customer.
- * @throws Whatever `options.agent.turn` throws, such as a model call that failed.
+ * @param options.log Writes one line for whoever runs the app: the cause of a failed call.
+ * @throws The failure of a model call whose API key was rejected.
  */
 export async function runChat(options: {
   agent: ReturnType<typeof createAgent>
   ask: (prompt: string) => Promise<string | null>
   print: (line: string) => void
+  log: (line: string) => void
 }): Promise<void> {
   options.print(GREETING)
+  // message → was it answered? A failed call logs its cause and offers the customer a retry.
+  const answered = async (message: string): Promise<boolean> => {
+    try {
+      const { reply } = await options.agent.turn(message) // message → Scout's reply
+      options.print(`Scout: ${reply}`)
+      return true
+    } catch (error) {
+      if (keyWasRejected(error)) throw error
+      options.log(error instanceof Error ? error.message : String(error))
+      options.print(RETRY_OFFER)
+      return false
+    }
+  }
+
+  let offered: string | null = null // the message a retry was just offered for
   for (;;) {
     const typed = await options.ask(PROMPT) // one line, or null on Ctrl+D
     const message = typed?.trim() // '  quit  ' → 'quit'
     if (message === undefined || message.toLowerCase() === 'quit') break
     if (message === '') continue // nothing to answer
 
-    const { reply } = await options.agent.turn(message) // message → Scout's reply
-    options.print(`Scout: ${reply}`)
+    const toSend: string | null = messageToSend(message, offered)
+    offered = null
+    if (toSend === null) continue
+    if (!(await answered(toSend))) offered = toSend
   }
   options.print(GOODBYE)
 }

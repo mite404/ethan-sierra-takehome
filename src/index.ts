@@ -40,6 +40,7 @@ async function main() {
     await runChat({
       agent,
       print: (line) => console.log(line),
+      log: (line) => console.error(line),
       ask: async (prompt) => {
         keyboard.setPrompt(prompt)
         if (!closed) keyboard.prompt()
