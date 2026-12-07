@@ -16,11 +16,27 @@ const MISSING_KEY = 'Scout cannot start: OPENAI_API_KEY is not set. Set it to yo
 
 const ERASE_LINE = '\r\x1b[2K' // back to the start of the line, then clear it
 
-// Draws the status line in dim italics on the line the cursor is on, or erases it. Piped
-// output gets nothing, so a saved transcript holds no escape codes (ADR 32).
+const DOT_EVERY_MS = 350
+let dots: NodeJS.Timeout | undefined // redraws the status line while it is shown
+
+// Draws the status line in dim italics on the line the cursor is on, or erases it. Its
+// dots fill in from left to right and start over: 'thinking.', 'thinking..', 'thinking...'.
+// Piped output gets nothing, so a saved transcript holds no escape codes (ADR 32).
 function showStatus(text: string | null) {
   if (!process.stdout.isTTY) return
-  process.stdout.write(ERASE_LINE + (text === null ? '' : styleText(['dim', 'italic'], text)))
+  clearInterval(dots)
+  process.stdout.write(ERASE_LINE)
+  if (text === null) return
+
+  const words = text.replace(/\.+$/, '') // 'thinking...' → 'thinking'
+  let count = 0
+  const draw = () => {
+    count = (count % 3) + 1 // 1, 2, 3, 1, ...
+    process.stdout.write(ERASE_LINE + styleText(['dim', 'italic'], words + '.'.repeat(count)))
+  }
+  draw()
+  dots = setInterval(draw, DOT_EVERY_MS)
+  dots.unref() // never keeps the app running on its own
 }
 
 // Prints one line saying why the app is stopping, with no stack trace, and stops.
