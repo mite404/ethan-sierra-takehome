@@ -10,6 +10,9 @@ const TRACKING_URL = 'https://tools.usps.com/go/TrackConfirmAction?tLabels='
 
 // ' John.Doe@Example.COM ' → 'john.doe@example.com'
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/g // 'jane@example.com', loosely: the tool decides if it is right
+// Sent to the model while the tool is held back. The wording is in docs/SYSTEM_PROMPT.md section 3.
+const NOT_OFFERED_NOTE =
+  'lookup_order is not offered yet, because the customer has not given both an email address and an order number. If they ask about an order, ask for the one that is missing, without calling a tool. If they ask about anything else, answer that as usual.'
 const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
 // 'w001', 'W001', ' #w001 ' → '#W001'
@@ -68,6 +71,7 @@ export function createLookupOrder(session: Session = newSession()) {
     // made-up value, and the refusal cost the customer an attempt. This reads the customer's
     // text only, never the orders: a free check against real order numbers would let
     // someone find a valid one without spending an attempt (ADR 50).
+    notOfferedNote: NOT_OFFERED_NOTE,
     offeredWhen: (customerSaid) => {
       const typed = customerSaid.join(' ')
       const withoutEmails = typed.replace(EMAIL, ' ') // 'jane99@example.com #W002' → '  #W002'

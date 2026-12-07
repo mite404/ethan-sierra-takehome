@@ -118,11 +118,15 @@ export function createAgent(options: {
         // A tool that is not ready, such as an order lookup before the customer has given
         // both details, is left off the list, so the model cannot call it (ADR 50).
         const customerSaid = history.flatMap((m) => (m.role === 'user' ? [m.content] : [])) // history → the customer's messages
-        const offered = turn
+        const ready = turn.tools().filter((tool) => tool.offeredWhen(customerSaid))
+        const offered = ready.map(toOpenAITool) // Tool[] → OpenAI function tools
+        // Why each held-back tool is missing. Sent with this call only and never added to
+        // history, so it is gone once the tool is offered.
+        const heldBack: Message[] = turn
           .tools()
-          .filter((tool) => tool.offeredWhen(customerSaid))
-          .map(toOpenAITool) // Tool[] → OpenAI function tools
-        const response = await options.model(requestFor([system, ...history, ...correction], offered)).catch((error: unknown) => {
+          .filter((tool) => !ready.includes(tool) && tool.notOfferedNote)
+          .map((tool) => ({ role: 'system', content: tool.notOfferedNote }))
+        const response = await options.model(requestFor([system, ...history, ...heldBack, ...correction], offered)).catch((error: unknown) => {
           // Nothing but the customer's message was added this turn, so the turn is forgotten.
           // Once a tool has run the turn stays, because the tool remembers what it did (ADR 44).
           if (history.at(-1)?.role === 'user') history.pop()

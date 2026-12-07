@@ -18,6 +18,7 @@ type Tool = {
   parameters: z.core.JSONSchema.BaseSchema // JSON Schema sent to OpenAI
   argNames: string[]
   offeredWhen: (customerSaid: string[]) => boolean // may the model be offered this tool yet?
+  notOfferedNote: string // sent to the model while the tool is held back, so it knows why
   call: (rawArgs: unknown) => Outcome
 }
 
@@ -54,6 +55,8 @@ const unknownArgsIn = (issues: z.core.$ZodIssue[]): string[] => issues.flatMap((
  * @param def.schema A strict zod object; it is also the source of the JSON Schema sent to OpenAI.
  * @param def.offeredWhen Given everything the customer has typed this session, says whether
  * the model may be offered the tool. Left out, the tool is always offered.
+ * @param def.notOfferedNote Sent to the model while the tool is held back, saying why and
+ * what to do. A tool with `offeredWhen` needs one, or the model looks for another way.
  */
 export function defineTool<S extends z.ZodObject>(def: {
   name: string
@@ -62,6 +65,7 @@ export function defineTool<S extends z.ZodObject>(def: {
   schema: S
   run: (args: z.infer<S>) => ToolResult
   offeredWhen?: (customerSaid: string[]) => boolean
+  notOfferedNote?: string
 }): Tool {
   return {
     name: def.name,
@@ -70,6 +74,7 @@ export function defineTool<S extends z.ZodObject>(def: {
     parameters: z.toJSONSchema(def.schema), // zod schema → JSON Schema
     argNames: Object.keys(def.schema.shape),
     offeredWhen: def.offeredWhen ?? (() => true),
+    notOfferedNote: def.notOfferedNote ?? '',
     call: (rawArgs) => {
       const parsed = def.schema.safeParse(rawArgs) // unknown → typed args, or issues
       return parsed.success ? { ok: true, result: def.run(parsed.data) } : { ok: false, issues: parsed.error.issues }
