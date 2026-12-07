@@ -485,3 +485,16 @@ product the search cannot find would be asked for until the turn ended in the ap
 Alternatives were forcing a tool call on every turn, which a greeting does not need, and
 matching on tags, which would trip on words such as "adventure". Tradeoff: it only covers
 products the store sells, and a denial of anything else is left to the prompt.
+
+## 50. `lookup_order` is offered only once the customer has typed an email and an order number
+
+2026-12-07. Given one of the two, the live model called `lookup_order` anyway with a made-up
+value in 43 of 50 runs, and each refused lookup cost the customer one of three attempts. A
+tool can now say when it may be offered, and the loop leaves it off the list sent to the
+model until then. `lookup_order` asks for an email shape and a digit outside that email,
+anywhere in what the customer has typed this session. The gate reads only the customer's
+text. It was not given a look at the order data, because a free check that told real order
+numbers from unknown ones would let someone narrow down a valid number without spending an
+attempt. Order data is read in one place, inside `lookup_order`, where a wrong pair and an
+unknown number get the same refusal and both count. Tradeoff: a customer who mistypes their
+order number spends an attempt to find out.
