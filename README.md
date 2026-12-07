@@ -50,13 +50,22 @@ Known limit: a synonym misses. In live runs the model wrote `product: "bag"` for
 hiking" in about half the searches, and no product says "bag", so Scout said the store had
 no hiking bags.
 
-Next steps, in order:
+Next steps at scale:
 
-1. Saved synonyms per product. The model writes them once ("bag, rucksack, pack" for the
-   Backpack), they are checked into the repo and added to the word index. The search stays a
-   word match at run time, so its tests stay offline and give the same answer every time.
-2. Hybrid retrieval when the catalog outgrows a hand-checked synonym list: keywords for
+1. A derived index. The client's catalog stays the only source of truth and is never
+   edited. A build step reads each product and has the model write the words for what it
+   is ("bag, rucksack, pack" for the Backpack). The output is saved and added to the word
+   index, so the search stays a word match at run time and its tests stay offline. Two
+   checks keep it honest: the saved file records a hash of the catalog it was built from,
+   so a changed catalog with a stale file fails a test, and known-answer tests pin the
+   behaviour ("bag" finds the Backpack, "stove" finds nothing).
+2. A fielded gate. The `product` check reads only a product's name and those words, not
+   its description or tags, so a word for where a thing is used, such as "trail", no
+   longer counts as something the store sells.
+3. Hybrid retrieval when wording varies more than saved words can cover: keywords for
    exact tokens such as a SKU, embeddings for meaning, and the model's `product` as the gate
    that rejects results that are near in topic but not the thing asked for. Embeddings alone
    always return a nearest product, so they need a cut-off score measured on labelled
    questions. The API key for this exercise has no access to an embedding model.
+
+None of these is built. For ten products they would be scope the exercise does not need.
