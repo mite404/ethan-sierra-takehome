@@ -1,4 +1,58 @@
-import { CATALOG, ORDERS } from './data'
+import { createInterface } from 'node:readline'
+import { createAgent } from './agent'
+import { runChat } from './chat'
+import { createOpenAIModel } from './openai'
+import { SYSTEM_PROMPT } from './prompts'
+import { newSession } from './session'
+import { createEarlyRisers } from './tools/earlyRisers'
+import { createLookupOrder } from './tools/lookupOrder'
+import { createSearchProducts } from './tools/searchProducts'
 
-// Importing ./data parses both datasets, so a bad file stops the app here.
-console.log(`Scout here, from Sierra Outfitters. ${ORDERS.length} orders and ${CATALOG.length} products loaded. 🏔️`)
+// This file only connects the parts: the real keyboard, screen, clock, and OpenAI client.
+// Everything with a decision in it lives in a module with tests.
+
+const MISSING_KEY = 'Scout cannot start: OPENAI_API_KEY is not set. Set it to your OpenAI API key and run again.'
+
+// Prints one line saying why the app is stopping, with no stack trace, and stops.
+function stop(reason: string): never {
+  console.error(reason)
+  process.exit(1)
+}
+
+async function main() {
+  const apiKey = process.env.OPENAI_API_KEY
+  if (!apiKey) stop(MISSING_KEY)
+
+  const session = newSession() // one per run, shared by the tools
+  const agent = createAgent({
+    systemPrompt: SYSTEM_PROMPT,
+    model: createOpenAIModel({ apiKey }),
+    tools: [createLookupOrder(session), createSearchProducts(), createEarlyRisers(() => new Date(), session)],
+  })
+
+  const keyboard = createInterface({ input: process.stdin, output: process.stdout })
+  const typedLines = keyboard[Symbol.asyncIterator]() // one typed line at a time, done on Ctrl+D
+  // Input piped from a file ends while Scout is still answering. Lines already read are
+  // still handed over, but a closed keyboard cannot show a prompt.
+  let closed = false
+  keyboard.once('close', () => (closed = true))
+  try {
+    await runChat({
+      agent,
+      print: (line) => console.log(line),
+      ask: async (prompt) => {
+        keyboard.setPrompt(prompt)
+        if (!closed) keyboard.prompt()
+        const next = await typedLines.next()
+        if (next.done) console.log() // Ctrl+D leaves the cursor on the prompt line
+        return next.done ? null : next.value
+      },
+    })
+  } finally {
+    keyboard.close()
+  }
+}
+
+// A failure that reaches here ends the app with its reason, such as
+// "OpenAI 401: Incorrect API key provided: sk-****WXYZ."
+main().catch((error: unknown) => stop(`Scout stopped: ${error instanceof Error ? error.message : String(error)}`))
