@@ -36,8 +36,10 @@ async function aRealRequest(): Promise<ModelRequest> {
 function setup(...script: (Response | Error)[]) {
   const calls: { url: unknown; init: RequestInit }[] = []
   const waits: number[] = []
+  const retries: string[] = [] // the cause of each failed try that was tried again
   const model = createOpenAIModel({
     apiKey: API_KEY,
+    onRetry: (cause) => retries.push(cause),
     fetch: (url, init) => {
       calls.push({ url, init: init ?? {} })
       const next = script[calls.length - 1]
@@ -48,7 +50,7 @@ function setup(...script: (Response | Error)[]) {
       return Promise.resolve()
     },
   })
-  return { model, calls, waits }
+  return { model, calls, waits, retries }
 }
 
 // The exact pauses are the client's to tune. What must hold: one pause per retry, never zero,
@@ -175,5 +177,32 @@ describe('what an error says', () => {
     const error: unknown = await model(await aRealRequest()).catch((e: unknown) => e)
 
     expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).not.toContain(API_KEY)
+  })
+})
+
+// --trace prints each retry, so a slow reply can be told apart from a slow model.
+describe('what the client reports about its retries', () => {
+  it('reports the cause of each failed try it tries again, in order', async () => {
+    const { model, retries } = setup(fails(503, 'The server is overloaded.'), dropped(), ok())
+
+    await model(await aRealRequest())
+
+    expect(retries).toEqual(['OpenAI 503: The server is overloaded.', 'OpenAI could not be reached: fetch failed'])
+  })
+
+  it('reports nothing for a failure it does not try again', async () => {
+    const { model, retries } = setup(fails(401, 'Incorrect API key provided.'))
+
+    await expect(model(await aRealRequest())).rejects.toThrow('OpenAI 401')
+
+    expect(retries).toEqual([])
+  })
+
+  it('does not report the last try, whose failure is thrown instead', async () => {
+    const { model, retries } = setup(fails(503, 'one'), fails(503, 'two'), fails(503, 'three'))
+
+    await expect(model(await aRealRequest())).rejects.toThrow('OpenAI 503: three')
+
+    expect(retries).toEqual(['OpenAI 503: one', 'OpenAI 503: two'])
   })
 })

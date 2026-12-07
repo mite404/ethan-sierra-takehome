@@ -76,7 +76,7 @@ function setup(typed: string[], replies: (string | Error | typeof CALLS_LOOKUP)[
       return Promise.resolve(lines.shift() ?? null)
     },
   })
-  return { chat, screen, log, timeline, prompts, requests }
+  return { chat, screen, log, timeline, prompts, requests, session }
 }
 
 describe('the chat', () => {
@@ -243,7 +243,7 @@ describe('the trace', () => {
 
     await chat
 
-    expect(log).toEqual(['[trace] lookup_order({}) -> {"facts":{"status":"delivered"},"plays":[]}', '[trace] mood: trail_buddy'])
+    expect(log).toEqual(['[trace] lookup_order({}) -> {"facts":{"status":"delivered"},"plays":[]}', '[trace] mood: trail_buddy', '[trace] issued codes: []'])
     expect(screen).toEqual([GREETING, 'Scout: Delivered!', GOODBYE])
   })
 
@@ -255,7 +255,27 @@ describe('the trace', () => {
     expect(log).toEqual([
       expect.stringMatching(/^\[trace\] rejected: .*That pack is \$49\.99!.* \| told: That reply was not sent\. Problem: .*price.*$/),
       '[trace] mood: trail_buddy',
+      '[trace] issued codes: []',
     ])
+  })
+
+  // Marketing matches these lines against checkout, so the trace shows them whole (ADR 36).
+  it('writes every promo code the session issued when the chat ends', async () => {
+    const { chat, log, session } = setup(['quit'], [], 0, true)
+    const issued = { code: 'EARLY-ABC123', issuedAt: '2026-07-15T15:30:00.000Z', email: null }
+    session.issuedCodes.push(issued)
+
+    await chat
+
+    expect(log).toEqual([`[trace] issued codes: ${JSON.stringify([issued])}`])
+  })
+
+  it('writes the issued codes when a tool closed the chat, too', async () => {
+    const { chat, log } = setup(['try #W009 then'], ['That was the third try, so I am closing this chat.'], 1, true)
+
+    await chat
+
+    expect(log.at(-1)).toBe('[trace] issued codes: []')
   })
 
   it('writes nothing when tracing is off', async () => {
