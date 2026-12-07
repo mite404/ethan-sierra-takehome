@@ -110,8 +110,9 @@ no order data; and the fourth lookup after three refusals is refused even when v
 
 **Goal:** product answers that come only from the catalog.
 
-- Arguments: `query` (keywords), `tags` (a list limited to the catalog's real tags, may be
-  empty), and `intent`.
+- Arguments: `query` (keywords), `product` (the one thing the customer wants to buy, or an
+  empty string), `tags` (a list limited to the catalog's real tags, may be empty), and
+  `intent`.
 - A product matches when a query word hits it or it carries one of the `tags`. Query hits
   rank first, a tagged product comes ahead of an untagged one with the same hits, and a
   tag never removes a product the query names (ADR entry 40).
@@ -119,6 +120,9 @@ no order data; and the fourth lookup after three refusals is refused even when v
   tags. Filler words such as "for" and "the", and vague words such as "gadgets" and
   "stuff", are not query words, so a tag passed with one still lists its products
   (ADR entry 46).
+- When `product` has words and no catalog product mentions any of them, return no matches,
+  even if another query word hits. "Stove" for "a stove for the trail" returns nothing,
+  though "trail" is a Hairbrush tag (ADR entry 47).
 - Each pair of neighbouring query words is also tried joined, so "jet pack" finds the
   Jetpack.
 - Match each query word of three letters or more against name, tags, and description,
@@ -138,7 +142,7 @@ no order data; and the fourth lookup after three refusals is refused even when v
   and after that `pairing` is empty for every product. `low_stock` is returned once per
   product; `inventory` is a fact and is always reported (ADR entry 34).
 - Mark the keyword match with a `ponytail:` comment: it has no synonyms, and the upgrade
-  is embeddings.
+  is saved synonyms per product, then embeddings.
 
 **Done when:** specs show "backpack" finds the backpack first, "hike" finds it too, the tag
 `Food & Beverage` returns only the two food products, a nonsense query returns

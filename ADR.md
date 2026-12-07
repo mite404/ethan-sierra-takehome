@@ -443,3 +443,17 @@ search with tags and no query words still lists the tagged products. A vague wor
 "gadgets" or "stuff" is treated as a filler word, so it does not count as a query word and
 the tag still answers. Tradeoff: the list of vague words is kept by hand, and a vague word
 missing from it returns nothing, so Scout asks a question.
+
+## 47. The model names the product, and code checks the catalog has it
+
+2026-12-07. `search_products` takes a `product` argument: the one thing the customer wants
+to buy, written by the model, or an empty string. When it has words and no catalog product
+mentions any of them, the search returns nothing. Live, "I need a stove for the trail"
+became the query "stove trail". Trail is a Hairbrush tag, so products came back and Scout
+pitched the Jetpack after saying the store had no stove. A word match cannot tell the
+product from the setting, and the model can, so the model states it and code checks it
+against the catalog. The alternatives were to require every query word to hit, which breaks
+"backpack for camping", and embeddings, which always return a nearest product and so need a
+cut-off score that ten products cannot set. The project key also has no access to an
+embedding model. Tradeoff: a synonym as the product, such as "bag", returns nothing, where
+"bag for hiking" used to find the Backpack through "hiking".
