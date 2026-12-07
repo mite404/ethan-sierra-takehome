@@ -102,7 +102,7 @@ export function createSearchProducts() {
         .string()
         .describe('Keywords for what the customer wants, such as "backpack hiking" or a product name. Use product words, not the whole sentence.'),
       product: z.string().describe(
-        'The one thing the customer wants to buy, without where or how they will use it: "stove" for "a stove for the trail". Pass an empty string when they named no kind of product.',
+        'The one thing the customer wants to buy, without where or how they will use it: "stove" for "a stove for the trail". Name the item itself; a catalog tag goes in tags. Pass an empty string when they named no kind of product.',
       ),
       tags: z
         .array(z.enum(CATALOG_TAGS))
@@ -112,7 +112,10 @@ export function createSearchProducts() {
         .describe('"browsing" when the customer is unsure or exploring; "specific" when they named a product or a clear need.'),
     }),
     run: ({ query, product, tags, intent }) => {
-      const matches = rankProducts(query, product, tags) // (query, product, tags) → Product[]
+      // The model sometimes writes a tag such as "Food & Beverage" as the product. A tag is a shelf,
+      // not a thing to buy, so it is read as a tag and no product is checked against the catalog.
+      const tagAsProduct = CATALOG_TAGS.find((tag) => tag.toLowerCase() === product.trim().toLowerCase())
+      const matches = tagAsProduct ? rankProducts(query, '', [...tags, tagAsProduct]) : rankProducts(query, product, tags)
 
       // A pairing is held only when it may be offered: a specific search, once per session.
       const top = matches[0]
