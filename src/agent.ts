@@ -39,8 +39,14 @@ type ModelResponse = { choices: Choice[] }
 const rejectedNote = (problem: string, sameMood: boolean) =>
   `That reply was not sent. Problem: ${problem}. Write the reply again${sameMood ? ' in the same mood' : ''} with that fixed.`
 
-// What a turn is about to do, reported before it starts so the CLI can show it while it waits.
-type Step = { step: 'model' } | { step: 'tool'; name: string; status: string }
+// What a turn tells the CLI as it runs. `model` and `tool` come just before a slow step, for
+// the status line. The other two come after, for --trace, and carry the exact text the
+// model was sent.
+type Step =
+  | { step: 'model' }
+  | { step: 'tool'; name: string; status: string }
+  | { step: 'tool_result'; name: string; args: string; result: string }
+  | { step: 'rejected'; reply: string; told: string }
 
 // What one turn hands back. `mood` is null only for the apology response.
 type TurnResult = { mood: Reply['mood'] | null; reply: string }
@@ -106,7 +112,9 @@ export function createAgent(options: {
      * are run in between. A reply that cannot be read or that breaks a rule in src/checks.ts
      * is sent back once with the reason. A turn the model cannot finish returns the apology response.
      * @param report Called with each slow step just before it starts: every model call, and
-     * every call to a tool that exists, with that tool's own status phrase.
+     * every call to a tool that exists, with that tool's own status phrase. Also called
+     * after each tool call with what the model was sent back, and after each rejected reply
+     * with the reply and the note saying why.
      * @throws Whatever `options.model` throws, such as a network failure. When no tool has run
      * yet in the turn, the customer's message is forgotten first, so asking again sends it once.
      */
@@ -146,6 +154,7 @@ export function createAgent(options: {
           const tool = options.tools.find((t) => t.name === call.function.name) // undefined when the model made the name up
           if (tool) report({ step: 'tool', name: tool.name, status: tool.status })
           const result = turn.dispatch(call.function.name, call.function.arguments) // call → { facts, plays } JSON, or a correction
+          report({ step: 'tool_result', name: call.function.name, args: call.function.arguments, result })
           toolResults.push(result)
           toolsCalled.push(call.function.name)
           history.push({ role: 'assistant', content: null, tool_calls: [call] }, { role: 'tool', tool_call_id: call.id, content: result })
@@ -159,9 +168,12 @@ export function createAgent(options: {
           return { mood, reply }
         }
         badReplies += 1 // the next pass asks the model once more, and says why
+        const rejected = choice.message.content ?? choice.message.refusal ?? ''
+        const told = rejectedNote(judged.problems.join(', and '), judged.sameMood)
+        report({ step: 'rejected', reply: rejected, told })
         correction = [
-          { role: 'assistant', content: choice.message.content ?? choice.message.refusal ?? '' },
-          { role: 'system', content: rejectedNote(judged.problems.join(', and '), judged.sameMood) },
+          { role: 'assistant', content: rejected },
+          { role: 'system', content: told },
         ]
       }
 

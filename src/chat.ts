@@ -52,7 +52,11 @@ export async function runChat(options: {
   const answered = async (message: string): Promise<boolean> => {
     try {
       // message → Scout's reply. Each step the loop reports becomes the status line.
-      const { reply } = await options.agent.turn(message, (step) => options.showStatus(step.step === 'model' ? THINKING : step.status))
+      // The steps reported after the fact are for the trace, and leave the status line alone.
+      const { reply } = await options.agent.turn(message, (step) => {
+        if (step.step === 'model') options.showStatus(THINKING)
+        if (step.step === 'tool') options.showStatus(step.status)
+      })
       options.showStatus(null)
       options.print(`Scout: ${reply}`)
       return true
