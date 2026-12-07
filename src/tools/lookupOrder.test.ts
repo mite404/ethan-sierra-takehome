@@ -25,6 +25,29 @@ const JETPACK = { sku: 'SOSB006', name: "Ishmeet's Jetpack" }
 const CLOAK = { sku: 'SOSV007', name: "Nishita's Invisibility Cloak" }
 const PROTEIN_BARS = { sku: 'SOSV008', name: "Zack's Bulk Up Protein Bars" }
 
+// The brief: ask for the customer's email and order number, then look the order up. The
+// tool is only offered to the model once the customer has typed both, so a lookup with a
+// made-up email or order number cannot happen.
+describe('when the tool may be offered to the model', () => {
+  it.each([
+    ['only an order number', ['has order #W001 shipped yet?']],
+    ['only an email', [`did my order arrive? ${JOHN}`]],
+    ['only an email that has digits in it', ['my email is john.doe99@example.com']],
+    ['nothing about an order', ['do you sell 2 kinds of skis?']],
+  ])('is not offered when the customer has typed %s', (_what, customerSaid) => {
+    expect(createLookupOrder().offeredWhen(customerSaid)).toBe(false)
+  })
+
+  it.each([
+    ['both in one message', [`where is order #W001? ${JOHN}`]],
+    ['the order number first and the email in a later message', ['has order #W001 shipped yet?', JOHN]],
+    ['the email first and the order number in a later message', [`it is ${JOHN}`, 'W001']],
+    ['an order number in an odd shape', [`${JOHN} order 1`]],
+  ])('is offered when the customer has typed %s', (_what, customerSaid) => {
+    expect(createLookupOrder().offeredWhen(customerSaid)).toBe(true)
+  })
+})
+
 describe('the session remembers who was verified', () => {
   it('holds the email after a successful lookup, tidied up', () => {
     const session = newSession()

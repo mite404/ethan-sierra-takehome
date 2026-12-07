@@ -126,6 +126,51 @@ describe('one turn', () => {
   })
 })
 
+// Seen live on 2026-12-07: given only an order number, the model called lookup_order in 19 of
+// 25 runs with an email it made up, and each refused lookup cost the customer an attempt. A
+// tool the model is not offered cannot be called, so the loop leaves it off the list.
+describe('a tool that says when it may be offered', () => {
+  // A stand-in that may be offered once the customer has typed the word "ready".
+  function setupWithGatedTool(...script: ModelResponse[]) {
+    const seen: string[][] = [] // what the tool was shown each time it was asked
+    const gated = defineTool({
+      name: 'lookup_order',
+      description: 'Looks up one order.',
+      status: 'checking your order...',
+      schema: z.strictObject({}),
+      run: () => LOOKUP_RESULT,
+      offeredWhen: (customerSaid) => {
+        seen.push([...customerSaid])
+        return customerSaid.some((message) => message.includes('ready'))
+      },
+    })
+    const requests: ModelRequest[] = []
+    const model: Model = (request) => {
+      requests.push(structuredClone(request))
+      return Promise.resolve(script[Math.min(requests.length, script.length) - 1])
+    }
+    return { agent: createAgent({ model, tools: [gated], systemPrompt: SYSTEM_PROMPT }), requests, seen }
+  }
+
+  it('is left off the list sent to the model until the tool says it may be offered', async () => {
+    const { agent, requests } = setupWithGatedTool(says('trail_buddy', 'What is your email?'))
+
+    await agent.turn('where is my order?')
+
+    expect(requests[0].tools).toBeUndefined()
+  })
+
+  it("is offered once something the customer typed earlier in the session allows it, and is shown every customer message", async () => {
+    const { agent, requests, seen } = setupWithGatedTool(says('trail_buddy', 'Got it.'))
+    await agent.turn('I am ready')
+
+    await agent.turn('where is my order?')
+
+    expect(requests[1].tools).toMatchObject([{ function: { name: 'lookup_order' } }])
+    expect(seen.at(-1)).toEqual(['I am ready', 'where is my order?'])
+  })
+})
+
 describe('the session', () => {
   it('sends the whole conversation so far on every model call', async () => {
     const { agent, requests } = setup(says('trail_buddy', 'Hi!'), says('patient_guide', 'Plenty. What are you after?'))
