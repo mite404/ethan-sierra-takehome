@@ -11,6 +11,10 @@ type ModelRequest = Parameters<Model>[0]
 const GREETING = "Scout here, from Sierra Outfitters. 🏔️ Ask me about an order or our gear. Type 'quit' when you're done."
 const GOODBYE = 'Happy trails!'
 const PROMPT = 'You: '
+const RETRY_OFFER = 'Scout: Sorry, I lost my connection for a moment. Would you like me to retry? (y/n)'
+
+// A failure as the OpenAI client throws it: OpenAI's words in the message, its HTTP status beside it.
+const fails = (status: number, message: string) => Object.assign(new Error(message), { status })
 
 // What the model answers, in the { feeling, mood, reply } shape the loop reads.
 const says = (reply: string) => ({
@@ -18,27 +22,30 @@ const says = (reply: string) => ({
 })
 
 // Starts a chat where the customer types `typed`, one line per prompt, then presses Ctrl+D.
-// The model answers with `replies` in order.
-function setup(typed: string[], replies: string[] = []) {
+// The model answers with `replies` in order. An Error in the list is a call that failed.
+function setup(typed: string[], replies: (string | Error)[] = []) {
   const screen: string[] = [] // every line printed
+  const log: string[] = [] // every line written for whoever runs the app, not for the customer
   const prompts: string[] = [] // every prompt shown before a line is typed
   const requests: ModelRequest[] = []
   const model: Model = (request) => {
     requests.push(structuredClone(request))
-    return Promise.resolve(says(replies[requests.length - 1]))
+    const reply = replies[requests.length - 1]
+    return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(says(reply))
   }
   const lines = [...typed]
 
   const chat = runChat({
     agent: createAgent({ model, tools: [], systemPrompt: 'You are Scout.' }),
     print: (line) => screen.push(line),
+    log: (line) => log.push(line),
     // A typed line, or null once the customer has pressed Ctrl+D
     ask: (prompt) => {
       prompts.push(prompt)
       return Promise.resolve(lines.shift() ?? null)
     },
   })
-  return { chat, screen, prompts, requests }
+  return { chat, screen, log, prompts, requests }
 }
 
 describe('the chat', () => {
@@ -84,5 +91,75 @@ describe('leaving the chat', () => {
     await chat
 
     expect(screen).toEqual([GREETING, GOODBYE])
+  })
+})
+
+// The client has already tried three times before a failure reaches the chat (src/openai.ts).
+describe('a model call that still fails after its retries', () => {
+  const RATE_LIMITED = fails(429, 'OpenAI 429: Rate limit reached.')
+  // The customer's messages in one request to the model
+  const asked = (request: ModelRequest) => request.messages.flatMap((m) => (m.role === 'user' ? [m.content] : []))
+
+  it('offers to retry in one plain line, and logs the cause', async () => {
+    const { chat, screen, log } = setup(['do you ship to Canada?'], [RATE_LIMITED])
+
+    await chat
+
+    expect(screen).toEqual([GREETING, RETRY_OFFER, GOODBYE])
+    expect(log).toEqual(['OpenAI 429: Rate limit reached.'])
+  })
+
+  it.each(['y', 'Y', 'yes', '  y  '])('sends the same message again when the customer answers %j, without making them retype it', async (yes) => {
+    const { chat, screen, requests } = setup(['do you ship to Canada?', yes], [RATE_LIMITED, 'We do!'])
+
+    await chat
+
+    expect(screen).toEqual([GREETING, RETRY_OFFER, 'Scout: We do!', GOODBYE])
+    expect(asked(requests[1])).toEqual(['do you ship to Canada?']) // once, and the "y" is not a message
+  })
+
+  it.each(['n', 'No'])('does not retry when the customer answers %j, and waits for their next message', async (no) => {
+    const { chat, screen, requests } = setup(['do you ship to Canada?', no, 'what are your hours?'], [RATE_LIMITED, 'Dawn to dusk.'])
+
+    await chat
+
+    expect(screen).toEqual([GREETING, RETRY_OFFER, 'Scout: Dawn to dusk.', GOODBYE])
+    expect(asked(requests[1])).toEqual(['what are your hours?'])
+  })
+
+  it('treats anything else typed after the offer as a new message', async () => {
+    const { chat, screen, requests } = setup(['do you ship to Canada?', 'what are your hours?'], [RATE_LIMITED, 'Dawn to dusk.'])
+
+    await chat
+
+    expect(screen).toEqual([GREETING, RETRY_OFFER, 'Scout: Dawn to dusk.', GOODBYE])
+    expect(asked(requests[1])).toEqual(['what are your hours?'])
+  })
+
+  it('offers again when the retry fails too', async () => {
+    const { chat, screen, log } = setup(['do you ship to Canada?', 'y', 'y'], [RATE_LIMITED, RATE_LIMITED, 'We do!'])
+
+    await chat
+
+    expect(screen).toEqual([GREETING, RETRY_OFFER, RETRY_OFFER, 'Scout: We do!', GOODBYE])
+    expect(log).toHaveLength(2)
+  })
+
+  it('logs nothing when no call fails', async () => {
+    const { chat, log } = setup(['hello'], ['Howdy!'])
+
+    await chat
+
+    expect(log).toEqual([])
+  })
+
+  // A rejected key fails the same way on every message, so carrying on would only repeat it.
+  it('ends the chat with the failure when the API key was rejected, without asking for another line', async () => {
+    const { chat, screen, prompts } = setup(['hello', 'anyone there?'], [fails(401, 'OpenAI 401: Incorrect API key provided: sk-****WXYZ.')])
+
+    await expect(chat).rejects.toMatchObject({ status: 401, message: 'OpenAI 401: Incorrect API key provided: sk-****WXYZ.' })
+
+    expect(screen).toEqual([GREETING])
+    expect(prompts).toHaveLength(1)
   })
 })
