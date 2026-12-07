@@ -100,7 +100,8 @@ export function createAgent(options: {
      * Runs one turn: one customer message in, one reply out. Tool calls the model asks for
      * are run in between. A reply that cannot be read or that breaks a rule in src/checks.ts
      * is sent back once with the reason. A turn the model cannot finish returns the apology response.
-     * @throws Whatever `options.model` throws, such as a network failure.
+     * @throws Whatever `options.model` throws, such as a network failure. When no tool has run
+     * yet in the turn, the customer's message is forgotten first, so asking again sends it once.
      */
     async turn(customerMessage: string): Promise<TurnResult> {
       const turn = newTurn(options.tools) // strikes start at zero each turn
@@ -112,7 +113,12 @@ export function createAgent(options: {
 
       for (let modelCalls = 0; modelCalls < MAX_MODEL_CALLS && badReplies < MAX_BAD_REPLIES; modelCalls++) {
         const offered = turn.tools().map(toOpenAITool) // Tool[] → OpenAI function tools
-        const response = await options.model(requestFor([system, ...history, ...correction], offered))
+        const response = await options.model(requestFor([system, ...history, ...correction], offered)).catch((error: unknown) => {
+          // Nothing but the customer's message was added this turn, so the turn is forgotten.
+          // Once a tool has run the turn stays, because the tool remembers what it did (ADR 44).
+          if (history.at(-1)?.role === 'user') history.pop()
+          throw error
+        })
         const choice = response.choices[0]
 
         // A tool call always wins: any text sent alongside it is dropped (ADR 31).
