@@ -15,13 +15,15 @@ const stem = (word: string) => {
   return stemmed.length >= 3 ? stemmed : word
 }
 
-// Words that say nothing about a product. "for" alone used to match three descriptions.
+// Words that say nothing about a product. "for" alone used to match three descriptions, and
+// "gadgets" hit nothing, which cancelled the tag the model passed with it (ADR 46).
 // ponytail: a hand-kept list. Swap in a stopword library if the catalog grows past what one person can read.
-const FILLER_WORDS = new Set(['the', 'and', 'for', 'with', 'your', 'you', 'this', 'that', 'are', 'any', 'from', 'all', 'have', 'can', 'something'])
+const FILLER_WORDS = new Set(['the', 'and', 'for', 'with', 'your', 'you', 'this', 'that', 'are', 'any', 'from', 'all', 'have', 'can', 'something', 'cool', 'gadget', 'gizmo', 'stuff', 'thing', 'item', 'product'])
+const isFiller = (word: string) => FILLER_WORDS.has(word) || FILLER_WORDS.has(stem(word)) // 'gadgets' → 'gadget'
 
 // text → the set of stemmed words of three letters or more, without filler words
 const wordsIn = (text: string) =>
-  new Set((text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => w.length >= 3 && !FILLER_WORDS.has(w)).map(stem))
+  new Set((text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => w.length >= 3 && !isFiller(w)).map(stem))
 
 // Each product with the words of its name, description, and tags, built once when this module loads.
 const INDEX = CATALOG.map((product) => ({
@@ -40,9 +42,10 @@ const toMatch = (product: Product) => ({
 })
 
 // 'jet pack' → 'jet pack jetpack'. Each pair of neighbouring words is also tried joined,
-// so a product name typed as two words still matches.
+// so a product name typed as two words still matches. Filler words are dropped first, or
+// 'cool gizmos' would make the word 'coolgizmos', which names nothing.
 const withJoinedPairs = (query: string) => {
-  const tokens = query.toLowerCase().match(/[a-z0-9]+/g) ?? []
+  const tokens = (query.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((token) => !isFiller(token))
   return [...tokens, ...tokens.slice(1).map((token, i) => tokens[i] + token)].join(' ')
 }
 
