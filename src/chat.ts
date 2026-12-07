@@ -36,7 +36,10 @@ function messageToSend(line: string, offered: string | null): string | null {
  * @param options.showStatus Shows one short line saying what Scout is doing while the
  * customer waits, replacing the one before it. Null erases it, which always happens
  * before anything is printed.
- * @param options.log Writes one line for whoever runs the app: the cause of a failed call.
+ * @param options.log Writes one line for whoever runs the app: the cause of a failed call,
+ * and every trace line.
+ * @param options.trace Also logs what happened inside each turn: every tool call with its
+ * result, every rejected reply with what the model was told, and the mood of the reply.
  * @throws The failure of a model call whose API key was rejected.
  */
 export async function runChat(options: {
@@ -46,18 +49,28 @@ export async function runChat(options: {
   print: (line: string) => void
   showStatus: (text: string | null) => void
   log: (line: string) => void
+  trace?: boolean
 }): Promise<void> {
+  // One trace line. The status line is erased first, so the two never share a line.
+  const trace = (line: string) => {
+    if (!options.trace) return
+    options.showStatus(null)
+    options.log(`[trace] ${line}`)
+  }
   options.print(GREETING)
   // message → was it answered? A failed call logs its cause and offers the customer a retry.
   const answered = async (message: string): Promise<boolean> => {
     try {
       // message → Scout's reply. Each step the loop reports becomes the status line.
       // The steps reported after the fact are for the trace, and leave the status line alone.
-      const { reply } = await options.agent.turn(message, (step) => {
+      const { mood, reply } = await options.agent.turn(message, (step) => {
         if (step.step === 'model') options.showStatus(THINKING)
         if (step.step === 'tool') options.showStatus(step.status)
+        if (step.step === 'tool_result') trace(`${step.name}(${step.args}) -> ${step.result}`)
+        if (step.step === 'rejected') trace(`rejected: ${step.reply} | told: ${step.told}`)
       })
       options.showStatus(null)
+      trace(`mood: ${mood ?? 'none (apology response)'}`)
       options.print(`Scout: ${reply}`)
       return true
     } catch (error) {

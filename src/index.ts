@@ -67,6 +67,7 @@ async function main() {
       agent,
       session,
       showStatus,
+      trace: process.argv.includes('--trace'),
       print: (line) => console.log(line),
       log: (line) => console.error(line),
       ask: async (prompt) => {
