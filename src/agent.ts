@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { checkReply } from './checks'
+import { checkReply, productsNotLookedUp } from './checks'
 import { replySchema } from './prompts'
 import { newTurn, toOpenAITool } from './tool'
 
@@ -62,11 +62,13 @@ function readReply(choice: Choice): { reply: Reply } | { problem: string } {
 }
 
 // Choice → the reply to send, or the problems that stop it: it could not be read, or it
-// breaks a rule in src/checks.ts. `sameMood` says whether the rewrite must keep its mood.
-function judgeReply(choice: Choice, toolResults: string[]): { reply: Reply } | { problems: string[]; sameMood: boolean } {
+// breaks a rule in src/checks.ts, or it answers about a product nothing looked up this turn.
+// `sameMood` says whether the rewrite must keep its mood.
+function judgeReply(choice: Choice, toolResults: string[], asked: string, toolsCalled: string[]): { reply: Reply } | { problems: string[]; sameMood: boolean } {
   const read = readReply(choice) // Choice → reply, or the problem with it
   if ('problem' in read) return { problems: [read.problem], sameMood: false }
-  const problems = checkReply(read.reply, toolResults) // reply → the rules it breaks
+  // reply → the rules it breaks, then the products it should have searched for
+  const problems = [...checkReply(read.reply, toolResults), ...productsNotLookedUp(asked, toolsCalled, toolResults)]
   return problems.length === 0 ? read : { problems, sameMood: true }
 }
 
@@ -107,6 +109,7 @@ export function createAgent(options: {
       const turn = newTurn(options.tools) // strikes start at zero each turn
       history.push({ role: 'user', content: customerMessage })
       let badReplies = 0
+      const toolsCalled: string[] = [] // tool names the model asked for this turn
       // The rejected reply and the note saying why. Sent with the next model call only, and
       // never added to history, so later turns do not see it.
       let correction: Message[] = []
@@ -126,11 +129,12 @@ export function createAgent(options: {
         if (call) {
           const result = turn.dispatch(call.function.name, call.function.arguments) // call → { facts, plays } JSON, or a correction
           toolResults.push(result)
+          toolsCalled.push(call.function.name)
           history.push({ role: 'assistant', content: null, tool_calls: [call] }, { role: 'tool', tool_call_id: call.id, content: result })
           continue
         }
 
-        const judged = judgeReply(choice, toolResults) // Choice → reply, or what is wrong with it
+        const judged = judgeReply(choice, toolResults, customerMessage, toolsCalled) // Choice → reply, or what is wrong with it
         if ('reply' in judged) {
           history.push({ role: 'assistant', content: choice.message.content })
           const { mood, reply } = judged.reply // `feeling` only steers the mood, so it stays here

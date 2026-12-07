@@ -23,6 +23,15 @@ const EMOJI = /\p{Extended_Pictographic}/u
 // hand-kept list of nicknames for each product.
 const PRODUCTS = CATALOG.map((product) => ({ fullName: product.ProductName, shortName: product.ProductName.replace(/^\S+'s /, '') }))
 
+// "Ishmeet's Jetpack" → 'jetpack', "Zack's Bulk Up Protein Bars" → 'bars': the word a customer
+// uses to ask for the product.
+// ponytail: the last word of the name, which is the kind of thing it is for all ten products
+// today. A name that ends with something else, such as "Jetpack Pro", would give 'pro'. Then
+// each product needs a saved word.
+const KINDS = CATALOG.map((product) => ({ fullName: product.ProductName, kind: (product.ProductName.toLowerCase().match(/[a-z]+/g) ?? []).at(-1) ?? '' }))
+// 'jetpacks' and 'jetpack' both name a 'jetpack'. 'bar' and 'bars' both name 'bars'.
+const names = (word: string, kind: string) => word === kind || word === `${kind}s` || word === `${kind}es` || `${word}s` === kind
+
 // The two places a tool result lists products the customer has or asked about. Pairings,
 // which are products to sell, are deliberately not read.
 const named = z.array(z.object({ name: z.string() })).optional()
@@ -78,6 +87,24 @@ function calmDirectProblems(text: string, toolResults: string[]): string[] {
     ...(EMOJI.test(text) ? ['it contains an emoji, which the calm_direct mood does not allow'] : []),
     ...strangers.map((p) => `it names ${p.shortName}, which is not on the customer's order and which they did not search for`),
   ]
+}
+
+/**
+ * Finds products the customer asked about that nothing has looked up. The model sometimes
+ * answers a product question from memory, and has denied a product the store sells.
+ * @param toolsCalled The names of the tools the model called this turn. A search this turn
+ * counts even when it found nothing, or a product the search cannot find would be asked for forever.
+ * @param toolResults Everything sent back to the model after a tool call so far in the session.
+ * A product a search or an order lookup already returned needs no second search.
+ * @returns One problem per product, each worded to follow "Problem: ". Empty when the reply may be sent.
+ */
+export function productsNotLookedUp(customerMessage: string, toolsCalled: string[], toolResults: string[]): string[] {
+  if (toolsCalled.includes('search_products')) return []
+  const words = customerMessage.toLowerCase().match(/[a-z]+/g) ?? [] // 'Do you sell skis?' → ['do', 'you', 'sell', 'skis']
+  const known = productsTheCustomerKnows(realToolOutputs(toolResults))
+  return KINDS.filter((p) => !known.has(p.fullName) && words.some((word) => names(word, p.kind))).map(
+    (p) => `the customer asked about "${p.kind}", and search_products has not looked for it. Call search_products before you reply`,
+  )
 }
 
 /**
