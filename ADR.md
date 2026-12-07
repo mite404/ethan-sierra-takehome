@@ -460,3 +460,14 @@ product. Every tag is in the word index, so it always passed the check. A produc
 exactly a catalog tag is read as a tag, with no product named. Tradeoff: a synonym as the
 product, such as "bag", returns nothing, where "bag for hiking" used to find the Backpack
 through "hiking".
+
+## 48. A failed model call forgets its turn, unless a tool has already run
+
+2026-12-07. When a model call fails, such as a rate limit or a dropped connection, and no
+tool has run yet in the turn, the loop removes the customer's message from history before
+passing the failure on. The customer sees one line and asks again, and the model is sent the
+question once. Once a tool has run, the turn stays in history, as in entry 44, because the
+tool remembers what it did, such as a counted lookup refusal, and the model has to see the
+same thing. The alternative was to forget every failed turn. It was rejected because the
+model would then not know about a lookup the tool had already counted. Tradeoff: after a
+failure late in a turn, asking again adds a second customer message to history.
