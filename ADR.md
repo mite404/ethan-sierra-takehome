@@ -569,3 +569,31 @@ because a rejection costs a second model call and layout is not worth one. The p
 fires on an order in `error`, since the customer still wants to know what was on it.
 Tradeoff: a product recommendation had a blank line in only 7 of 30 chats, and that is left
 alone.
+
+## 56. A rejected reply's note stays where it happened in the turn
+
+2026-12-08. When a check rejects a reply, the loop sends the reply back with a note saying
+why. The note used to be sent last on every later model call of the turn. After a note that
+asked for a search, the model searched, read the note again after the result, and searched
+again until the turn ran out. Live, "what should I bring on a ski trip?" ended in the
+apology response in 20 of 30 chats. The rejected reply and its note are now sent at the
+point in the turn where the reply was rejected, so the search the note asked for comes after
+it. Measured with entry 57's check in place, over 30 chats each on four questions, the
+apology response appeared in 0 of 120. The alternative was to drop the note once the tool it
+named had run, which needs every check to say which tool answers it. Tradeoff: none showed
+up in the measurements.
+
+## 57. A recommendation request needs a search in the same turn
+
+2026-12-08. Asked "I'm going camping this weekend, what would you recommend?", the live
+model called no tool in 29 of 30 chats, and 25 of those replies named tents, sleeping bags
+or stoves, which the store does not sell. Entry 49's check did not step in, because the
+customer named no product. The loop now sends back a reply when the customer's message asks
+for a recommendation and `search_products` has not run this turn. A request is spotted by a
+short word list: recommend, suggest, and "what should I" followed by bring, pack, get, buy
+or take. Live over 30 chats, replies with no search fell to 0, and replies naming unsold
+gear fell to 1 in one run and 5 in another. The alternative was to check the reply against a
+list of gear the store does not sell, which would be a second copy of what the catalog
+already holds. Tradeoffs: the word list is fixed, so "I need a gift for my dad" is not
+spotted, and "do you recommend I return it?" costs one extra search. A reply that searched
+can still add gear the search did not return.

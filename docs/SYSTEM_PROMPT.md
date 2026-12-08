@@ -143,6 +143,18 @@ the same note, and the tools stay offered:
 That reply was not sent. Problem: the customer asked about "jetpack", and search_products has not looked for it. Call search_products before you reply. Write the reply again in the same mood with that fixed.
 ```
 
+A recommendation request nothing searched for. The customer asked for a recommendation, such
+as "what would you recommend?" or "what should I bring?", and `search_products` did not run
+this turn. A search in an earlier turn does not count. It uses the same note:
+
+```text
+That reply was not sent. Problem: the customer asked for a recommendation, and search_products has not looked this turn. Call search_products before you reply, and recommend only products it returns. Write the reply again in the same mood with that fixed.
+```
+
+The rejected reply and its note are sent at the point in the turn where the reply was
+rejected. A tool call the model makes afterwards is sent after them, so the tool result is
+the last thing the model reads.
+
 A tool that is held back. `lookup_order` is left off the tool list until the customer has
 typed an email and an order number. While it is held back, this is sent as a system message
 after the conversation, and it is never kept in the conversation:
