@@ -9,6 +9,9 @@ const PROMPT = 'You: '
 const THINKING = 'thinking...' // the status during a model call. A tool call shows the tool's own phrase.
 // Plain on purpose, and never holds the cause: that goes to the log.
 const RETRY_OFFER = 'Scout: Sorry, I lost my connection for a moment. Would you like me to retry? (y/n)'
+// A longer line is refused before any model call: a 200,000-character line took 53 seconds to answer.
+const MAX_MESSAGE_LENGTH = 2000
+const TOO_LONG = 'Scout: That one is too long for me to read. Could you send it again in 2,000 characters or fewer?'
 
 // A rejected API key fails the same way on every message, so the chat cannot carry on.
 const keyWasRejected = (error: unknown) => error instanceof Error && 'status' in error && error.status === 401
@@ -29,6 +32,7 @@ function messageToSend(line: string, offered: string | null): string | null {
  * when a tool closes the session. Then Scout's reply has said why, so no goodbye follows.
  * When a model call fails, the customer is offered a retry: `y` sends the same message
  * again, `n` drops it, and anything else is taken as a new message.
+ * A message over 2,000 characters is refused in one fixed line and never reaches Scout.
  * @param options.session The chat's shared state. Only `closed` is read.
  * @param options.ask Shows the prompt and waits for one typed line. Resolves to null once
  * the input is closed, such as by Ctrl+D.
@@ -95,6 +99,11 @@ export async function runChat(options: {
     const toSend: string | null = messageToSend(message, offered)
     offered = null
     if (toSend === null) continue
+    if (toSend.length > MAX_MESSAGE_LENGTH) {
+      options.print(TOO_LONG)
+      options.print('')
+      continue
+    }
     if (!(await answered(toSend))) offered = toSend
     if (options.session.closed) break
   }
