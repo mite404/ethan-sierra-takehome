@@ -5,7 +5,7 @@ import { createSearchProducts } from './searchProducts'
 // Expected values come from Sierra's catalog, docs/TONE.md ("Which flavour each product
 // gets"), and docs/TRIGGERS.md, checked with a throwaway script, not from the code under test.
 
-type Match = { name: string; sku: string; description: string; tags: string[]; inventory: number; flavour?: string }
+type Match = { name: string; sku: string; description: string; tags: string[]; availability: string; flavour?: string }
 type Facts = { intent: string; matches: Match[]; pairing: Match | null }
 type Intent = 'browsing' | 'specific'
 type SearchTool = ReturnType<typeof createSearchProducts>
@@ -47,7 +47,7 @@ describe('what a match holds', () => {
           sku: BACKPACK,
           description: catalogJson[0].Description,
           tags: ['Backpack', 'Hiking', 'Adventure', 'Outdoor Gear'],
-          inventory: 120,
+          availability: 'available',
           flavour: 'trail_guide',
         },
       ],
@@ -295,6 +295,7 @@ describe('plays', () => {
   it('flags low stock for the two products with 14 left, as a selling play', () => {
     const bars = search(PROTEIN_BARS, 'specific')
 
+    expect(bars.facts.matches[0].availability).toBe('selling_fast')
     expect(bars.playNames).toEqual(['pairs_well', 'low_stock'])
     expect(bars.plays.find((p) => p.play === 'low_stock')).toMatchObject({ sell: true })
     expect(search('lampshade', 'specific').playNames).toEqual(['low_stock'])
@@ -302,6 +303,16 @@ describe('plays', () => {
 
   it('does not flag low stock for a well-stocked product', () => {
     expect(search('backpack', 'specific').playNames).not.toContain('low_stock')
+  })
+
+  // How many are left is the store's business. The customer needs to know whether they can
+  // buy it, so the count is never sent to the model, which then cannot repeat it.
+  it('never reports how many are left, for a match or for a pairing', () => {
+    const { facts } = search(PROTEIN_BARS, 'specific')
+
+    expect(facts.matches[0]).not.toHaveProperty('inventory')
+    expect(facts.pairing).not.toHaveProperty('inventory')
+    expect(facts.pairing).toHaveProperty('availability')
   })
 
   it('gives every play a hint', () => {
@@ -349,14 +360,14 @@ describe('saying a selling play once per session', () => {
     expect(search('jetpack', 'specific', [], tool).playNames).toEqual(['pairs_well'])
   })
 
-  it('flags low stock for a product once, and keeps reporting its inventory', () => {
+  it('flags low stock for a product once, and keeps reporting that it is selling fast', () => {
     const tool = createSearchProducts()
     const first = search('lampshade', 'specific', [], tool)
     const second = search('lampshade', 'specific', [], tool)
 
     expect(first.playNames).toEqual(['low_stock'])
     expect(second.playNames).toEqual([])
-    expect(second.facts.matches).toMatchObject([{ sku: LAMPSHADE, inventory: 14 }])
+    expect(second.facts.matches).toMatchObject([{ sku: LAMPSHADE, availability: 'selling_fast' }])
   })
 
   it('still flags low stock for a different product', () => {
