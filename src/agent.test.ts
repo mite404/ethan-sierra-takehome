@@ -287,19 +287,33 @@ describe('a reply that brings up the promotion', () => {
     const { reply } = await agent.turn('what can you do?', (step) => steps.push(step))
 
     expect(reply).toBe('I can track orders and find gear!')
-    expect(steps).toContainEqual({ step: 'rejected', reply: expect.stringContaining('Early Risers'), told: expect.stringMatching(/promotion.*has not asked/i) })
+    expect(steps).toContainEqual({ step: 'rejected', reply: expect.stringContaining('Early Risers'), told: expect.stringMatching(/promotion.*has not asked for it by name/i) })
   })
 
-  it.each(['do you have any discounts?', 'is there a promo code?', 'tell me about early risers', 'any deals or coupons today?'])('is sent when the customer asked: %s', async (question) => {
-    const { agent } = setup(says('trail_buddy', PITCH))
+  // The brief: "if a customer explicitly requests an Early Risers promotion". Asking about
+  // discounts in general is not that, so it does not unlock the promotion.
+  it.each(['do you have any discounts?', 'is there a promo code?', 'any deals or coupons today?', 'I rise early, do I get anything?'])(
+    'is still sent back when the customer asked without naming it: %s',
+    async (question) => {
+      const { agent } = setup(says('trail_buddy', PITCH), says('trail_buddy', 'I can track orders and find gear!'))
 
-    expect((await agent.turn(question)).reply).toBe(PITCH)
-  })
+      expect((await agent.turn(question)).reply).toBe('I can track orders and find gear!')
+    },
+  )
+
+  it.each(['tell me about early risers', 'Can I get the Early Risers promotion?', 'early riser code please', 'the early-risers discount', 'is the risers early deal on?'])(
+    'is sent when the customer named it: %s',
+    async (question) => {
+      const { agent } = setup(says('trail_buddy', PITCH))
+
+      expect((await agent.turn(question)).reply).toBe(PITCH)
+    },
+  )
 
   it('is sent in a later turn once the customer has asked in an earlier one', async () => {
     const { agent } = setup(says('trail_buddy', 'It runs 8 to 10 AM Pacific. Want a code?'), says('trail_buddy', PITCH))
 
-    await agent.turn('any discounts?')
+    await agent.turn('can I get the early risers discount?')
 
     expect((await agent.turn('remind me what you can do')).reply).toBe(PITCH)
   })

@@ -152,6 +152,36 @@ describe('every issued code is written down for marketing', () => {
   })
 })
 
+// The brief: "if a customer explicitly requests an Early Risers promotion". The model is not
+// handed the tool until the customer has typed the promotion's name, so no wording of the
+// prompt and no persuasion can issue a code for "any discounts?".
+describe('the customer has to ask for it by name', () => {
+  const tool = createEarlyRisers(at(OPEN_SUMMER))
+
+  it.each([
+    ['do you have any discounts?'],
+    ['is there a promo code?'],
+    ['I rise early, do I get anything?'],
+    ['give me the morning deal'],
+  ])('is not offered to the model after %j', (said) => {
+    expect(tool.offeredWhen([said])).toBe(false)
+  })
+
+  it.each([
+    ['Can I get the Early Risers promotion?'],
+    ['early riser code please'],
+    ['the early-risers discount'],
+    ['EARLYRISERS'],
+    ['is the risers early deal on?'], // both words, in either order
+  ])('is offered after %j', (said) => {
+    expect(tool.offeredWhen([said])).toBe(true)
+  })
+
+  it('stays offered for the rest of the chat once they have asked', () => {
+    expect(tool.offeredWhen(['the early risers promo please', 'ok and where is my order?'])).toBe(true)
+  })
+})
+
 describe('only the clock unlocks a code', () => {
   it('takes no arguments, so the model cannot pass in a time', () => {
     const tool = createEarlyRisers(at(CLOSED_SUMMER))
