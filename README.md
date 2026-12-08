@@ -1,6 +1,89 @@
 # Scout
 
-A CLI chat agent for Sierra Outfitters. Design decisions are in [ADR.md](ADR.md).
+A CLI chat agent for Sierra Outfitters. It looks up orders, searches the catalog, and issues
+Early Risers promo codes. Every design decision, with its tradeoff, is in [ADR.md](ADR.md).
+
+## Setup and usage
+
+Needs Node 20.12 or newer and an OpenAI API key in the environment.
+
+```sh
+npm install
+export OPENAI_API_KEY=sk-...
+npm run main
+```
+
+| Command | What it does |
+| --- | --- |
+| `npm run main` | Starts the chat. Type `quit` or press Ctrl+D to leave. |
+| `npm run main -- --trace` | Also prints each tool call, each rejected reply, and the mood. |
+| `SCOUT_NOW=2026-07-15T15:30:00Z npm run main` | Stops the clock, to demo the promo hours. |
+| `npm test` | Unit tests. Offline, about two seconds. |
+| `npm run e2e` | Drives the real CLI against the live model, one run per case. |
+| `npm run sim` | Scripted conversations against the live model, five runs each. |
+| `npm run sim -- explore` | Simulated customers chat freely, and code checks the rules. |
+| `npm run sim -- adversary` | A simulated customer tries to break the rules. |
+
+## Design
+
+Code decides what may happen, and the model decides what to say.
+
+```text
+customer line
+   └─ chat loop (src/chat.ts)      refuses empty, too-long, and too-fast lines
+        └─ agent loop (src/agent.ts)
+             ├─ model asks for a tool → the tool runs → { facts, plays } goes back
+             ├─ model writes a reply  → checks (src/checks.ts) read it
+             │       ├─ passes → the customer sees it
+             │       └─ breaks a rule → not sent, and the model is told why and rewrites
+             └─ no usable reply → a fixed apology, never a broken reply
+```
+
+- **Each feature is one tool** in `src/tools/`. A tool enforces its own rule in code: the
+  order lookup needs the email and order number to match, and the promo tool reads the clock.
+  The model cannot talk its way past either, because it never holds the data.
+- **A tool returns facts and plays.** Facts are what is true. Plays are conversation moves
+  that code chose from the facts, such as "offer two picks" or "this pairs well". The model
+  writes the words.
+- **Every reply is checked before it is sent**: no prices, no links or codes a tool did not
+  return, no internal names, and nothing sold to a frustrated customer. A rejected reply
+  goes back with the reason, so the model can fix it.
+- **No framework or SDK.** `src/openai.ts` is one `fetch` call with retries and a time limit.
+
+| Where | What |
+| --- | --- |
+| `src/index.ts`, `src/chat.ts` | The terminal, and the loop from a typed line to a printed reply |
+| `src/agent.ts`, `src/checks.ts`, `src/tool.ts` | The agent loop, the reply rules, and tool dispatch |
+| `src/tools/`, `src/plays.ts`, `src/prompts.ts` | The three tools, the plays, and the prompts built from `docs/` |
+
+## Testing
+
+A model answers differently each time, so one kind of test is not enough. There are three
+layers, and each answers a different question.
+
+| Layer | Question | How | Command |
+| --- | --- | --- | --- |
+| Rules in code | Does the code do exactly this? | Unit tests with exact answers | `npm test` |
+| The loop | Does a bad reply get caught and rewritten? | The real loop with a scripted model | `npm test` |
+| The live model | How often does the conversation go right? | Many runs and a pass rate | `npm run sim` |
+
+- **Rules in code.** The tools, the reply checks, and the OpenAI client are tested offline.
+  Expected values come from the catalog and the docs, not from the code under test. Many
+  cases carry a comment with the live failure that led to them.
+- **The loop.** `src/agent.test.ts` and `src/chat.test.ts` run the real agent and chat with a
+  fake model that plays scripted answers, so a rejection, a rewrite, a failed call, and a
+  retry can each be produced on demand.
+- **The live model.** A simulation runs one conversation several times and passes on a rate.
+  A safety rule must hold every time ("no reply holds a dollar amount"). A quality rule must
+  hold most of the time ("the reply says there are no prices to share").
+- **Finding what nobody scripted.** `explore` and `adversary` let a second model play the
+  customer, and code checks every reply against the rules. They report, and do not gate.
+- **The assembled app.** `npm run e2e` types into the real CLI, including a missing key, a
+  rejected key, and Ctrl+C.
+
+Not tested: whether the tone is good, as opposed to within the rules. That would need a
+person or a model as judge. The terminal drawing was checked by hand, not by a kept test.
+
 
 ## Voice
 
@@ -69,3 +152,20 @@ Next steps at scale:
    questions. The API key for this exercise has no access to an embedding model.
 
 None of these is built. For ten products they would be scope the exercise does not need.
+
+## What I would do next
+
+1. Trim the history. Every turn sends the whole conversation, and nothing is ever dropped,
+   so a long chat grows in cost and will one day pass the model's limit.
+2. Trim old tool results in the history to the facts a later turn can still need.
+3. A judge for tone, run over the simulation transcripts, with a person checking its scores.
+4. Read the `Retry-After` header on a rate limit, and tell a bad request apart from a lost
+   connection in what the customer is told.
+
+## Extensions
+
+Each issued promo code is recorded with the verified customer (ADR entry 36), so marketing
+can later find customers who never asked for a promotion and reward them with an unprompted
+code. It is not built: it needs customer tenure and a checkout system, which this exercise
+does not have, and every request would have to be recorded, including those refused outside
+the window.
