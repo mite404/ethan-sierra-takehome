@@ -266,12 +266,13 @@ pairing the customer accepts costs one more tool call.
 has returned. `pairs_well` is returned once per session, after which no product carries a
 `pairing`: a shop clerk offers a recommendation once per visit, not at every item the
 customer looks at. `low_stock` is returned once per product, though `inventory` is always
-reported. The post-delivery `offer_pairing` is a separate offer (entry 7), so a session can
-carry one of each. The clerk's offer while shopping comes from what the customer is looking
-at, and the post-delivery offer comes from what they bought. The hints already said "once",
-but that left the promise to the model reading its own history. Now a repeat cannot happen
-because the play is not in the result. Tradeoff: the tool records that it returned a play,
-not that Scout said it, so a play the `calm_direct` mood skipped is still used up.
+reported (entry 59 replaces the count with a word). The post-delivery `offer_pairing` is a
+separate offer (entry 7), so a session can carry one of each. The clerk's offer while
+shopping comes from what the customer is looking at, and the post-delivery offer comes from
+what they bought. The hints already said "once", but that left the promise to the model
+reading its own history. Now a repeat cannot happen because the play is not in the result.
+Tradeoff: the tool records that it returned a play, not that Scout said it, so a play the
+`calm_direct` mood skipped is still used up.
 
 ## 35. Early Risers: a pure function decides if the promotion is open
 
@@ -613,3 +614,21 @@ lake", and searches for a stove, tents, a sleeping bag and a kayak still returne
 brought back the kayak and stove answers that entries 46 and 47 were written to stop.
 Tradeoff: tag-only matches rank in catalog order, so the Backpack is offered for night time
 more often than the Lampshade, and the Hairbrush is offered for a night by a lake.
+
+## 59. A search reports availability, and the stock count never reaches the model
+
+2026-12-08. A search result used to carry each product's stock count, and the `low_stock`
+hint told Scout to say it. Live, a reply stated the count in 79 of 100 chats. The count is
+the store's business: anyone could ask about each product daily and work out how fast it
+sells. A customer needs to know whether they can buy it. A search result now carries
+`availability` in place of the count, which is `out_of_stock` at 0, `selling_fast` from 1 to
+25, and `available` from 26 up. The model never receives the number, so it cannot repeat it,
+and no reply check is needed. The hint now says the product is selling fast, and tells Scout
+to say it cannot share exact numbers when the customer asks how many are left. After the
+change a count was stated in 0 of 100 chats, and asked for a count directly Scout declined
+in 39 of 40. That sentence was tried in the tool description first, where it worked for one
+phrasing in 19 of 20 chats and for another in 2 of 20. The alternative was a prompt rule not
+to say the count, which leaves the number one slip away from the customer. Tradeoffs: the
+hint is sent once per product per session, so a second request for a count gets no reminder
+to decline, and the catalog has no sales data, so "selling fast" is inferred from a low
+count alone.
