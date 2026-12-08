@@ -847,3 +847,18 @@ still get three tries, but three timeouts would be 90 seconds of silence, so aft
 customer chooses. Tradeoffs: 30 seconds is a judgement, several times a normal answer, and a
 slow but healthy answer past it is thrown away. `timeoutMs` exists so the tests can use 20
 milliseconds, and nothing else sets it.
+
+## 75. An eleventh message inside 30 seconds is asked to wait
+
+2026-12-08. Nothing limited how fast messages could arrive, so lines pasted or piped in were
+each sent to the model and paid for. At most 10 messages now reach the model in any 30
+seconds. The next one gets a fixed line asking for a moment, with no model call, and the
+chat carries on. The window slides: the eleventh is answered 30 seconds after the first of
+the ten. Only messages that reach the model are counted, so empty, too-long and refused
+lines do not extend the wait. The count uses the real clock and not `SCOUT_NOW`, because a
+demo with the clock stopped would lock the chat for good after ten messages. Live, twelve
+lines piped in at once got ten answers and two refusals in 21 seconds. Tradeoffs: a reply
+takes about two seconds, so a person typing will almost never meet this line, and it is
+there for pasted or scripted input. The limit is per chat and in memory, so restarting the
+app clears it, and a real limit across chats belongs on the server. A `y` to the retry offer
+that is itself refused loses the offer, and the customer has to type the message again.
