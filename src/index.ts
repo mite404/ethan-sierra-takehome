@@ -74,6 +74,10 @@ async function main() {
 
   await showLogo({ animate: process.stdout.isTTY, write: (text) => process.stdout.write(text) })
 
+  // The reader went away, as with `| head`. Nobody is left to print for, so the app ends
+  // quietly where it used to crash with a write error.
+  process.stdout.on('error', () => process.exit(0))
+
   const keyboard = createInterface({ input: process.stdin, output: process.stdout })
   const typedLines = keyboard[Symbol.asyncIterator]() // one typed line at a time, done on Ctrl+D
   // A keyboard shows its own prompt and echoes what is typed. Input piped from a file or a
