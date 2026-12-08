@@ -583,6 +583,23 @@ describe('a reply about a product nothing has looked up', () => {
     expect(result.reply).toBe('Nothing like that on the shelf.')
     expect(requests).toHaveLength(2)
   })
+
+  // Measured live on 2026-12-08: the note saying nothing had searched was sent last on every
+  // later model call of the turn, after the search result. The model read it as still true
+  // and searched again until the turn ran out: "what should I bring on a ski trip?" ended
+  // in the apology response in 20 of 30 chats.
+  it('sends the note before the search that answers it, so the search result is the last thing the model reads', async () => {
+    const { agent, requests } = setupWithSearch(
+      says('trail_buddy', 'No jetpacks in our catalog yet.'),
+      callsTool('search_products', { query: 'jetpack' }),
+      says('trail_buddy', "Yes, we have Ishmeet's Jetpack."),
+    )
+
+    await agent.turn('do you have a jetpack?')
+
+    // the system prompt, the question, the rejected reply, the note, the search, its result
+    expect(requests[2].messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'system', 'assistant', 'tool'])
+  })
 })
 
 describe('a model call that fails', () => {
