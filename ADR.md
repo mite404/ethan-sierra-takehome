@@ -443,7 +443,7 @@ the customer is planning. Tags still add and rank products whenever a query word
 search with tags and no query words still lists the tagged products. A vague word such as
 "gadgets" or "stuff" is treated as a filler word, so it does not count as a query word and
 the tag still answers. Tradeoff: the list of vague words is kept by hand, and a vague word
-missing from it returns nothing, so Scout asks a question.
+missing from it returns nothing, so Scout asks a question. Entry 58 adds one exception.
 
 ## 47. The model names the product, and code checks the catalog has it
 
@@ -597,3 +597,19 @@ list of gear the store does not sell, which would be a second copy of what the c
 already holds. Tradeoffs: the word list is fixed, so "I need a gift for my dad" is not
 spotted, and "do you recommend I return it?" costs one extra search. A reply that searched
 can still add gear the search did not return.
+
+## 58. Tags answer alone for a browsing search that names no product
+
+2026-12-08. Entry 46 returns nothing when no query word appears in any product. That also
+silenced honest browsing: asked for "something useful for night time", the model searched
+for "night time" with the tag Lighting, got nothing, and Scout said the store had no night
+gear. The rule now has one exception. When the search is browsing and the model named no
+product, the tags answer even though no query word hits. Such a customer has named nothing
+the store could lack, so nothing is being denied. Live over 20 chats each, replies that
+named a product went from 12 to 19 for "night time" and from 4 to 19 for "a night by a
+lake", and searches for a stove, tents, a sleeping bag and a kayak still returned nothing in
+80 of 80. The alternative was to let tags answer every search with no query hit. It scored
+20 of 20 on both questions, but it relies on the model always naming the product, and it
+brought back the kayak and stove answers that entries 46 and 47 were written to stop.
+Tradeoff: tag-only matches rank in catalog order, so the Backpack is offered for night time
+more often than the Lampshade, and the Hairbrush is offered for a night by a lake.
