@@ -4,7 +4,7 @@ import type { Session } from './session'
 // Fixed text, printed by code and never written by the model. The promo is left out on
 // purpose: Scout does not bring it up unasked.
 const GREETING = "Scout here, from Sierra Outfitters. 🏔️ Ask me about an order or our gear. Type 'quit' when you're done."
-const GOODBYE = 'Happy trails!'
+export const GOODBYE = 'Happy trails!'
 const PROMPT = 'You: '
 const THINKING = 'thinking...' // the status during a model call. A tool call shows the tool's own phrase.
 // Plain on purpose, and never holds the cause: that goes to the log.

@@ -1,7 +1,8 @@
 import { createInterface } from 'node:readline'
+import { Writable } from 'node:stream'
 import { styleText } from 'node:util'
 import { createAgent } from './agent'
-import { runChat } from './chat'
+import { GOODBYE, runChat } from './chat'
 import { showLogo } from './logo'
 import { createOpenAIModel } from './openai'
 import { SYSTEM_PROMPT } from './prompts'
@@ -78,27 +79,50 @@ async function main() {
   // quietly where it used to crash with a write error.
   process.stdout.on('error', () => process.exit(0))
 
-  const keyboard = createInterface({ input: process.stdin, output: process.stdout })
+  // While Scout is thinking the keyboard stays live, so the customer can type ahead, but
+  // what they type is not drawn: it would land on the status line and be half erased.
+  let thinking = false
+  let waiting = 0 // lines entered and not yet answered: typed ahead, or pasted several at once
+  const screen = new Writable({
+    write(chunk: Buffer, _encoding, done) {
+      if (!thinking) process.stdout.write(chunk)
+      done()
+    },
+  })
+  const keyboard = createInterface({ input: process.stdin, output: screen, terminal: process.stdin.isTTY })
+  keyboard.on('line', () => waiting++)
   const typedLines = keyboard[Symbol.asyncIterator]() // one typed line at a time, done on Ctrl+D
   // A keyboard shows its own prompt and echoes what is typed. Input piped from a file or a
   // script does neither, and it ends while Scout is still answering, so each piped line is
   // written out after its prompt. A saved transcript then reads like the chat did.
   const piped = !process.stdin.isTTY
-  // Ctrl+C or Ctrl+D while Scout is answering closes the keyboard. The reply is still
-  // printed, but a closed keyboard cannot show a prompt.
-  let closed = false
-  keyboard.once('close', () => (closed = true))
-  // prompt → the next line typed at the keyboard, or null on Ctrl+D
+  // Ctrl+C or Ctrl+D while Scout is thinking means the customer wants to leave, so the app
+  // says goodbye at once and does not wait for the model.
+  // ponytail: this exit skips the trace line of issued codes. Move the goodbye into runChat
+  // behind a cancel signal if that line matters on this path.
+  keyboard.once('close', () => {
+    if (!thinking) return
+    showStatus(null)
+    console.log(GOODBYE)
+    process.exit(0)
+  })
+  // prompt → the next line typed at the keyboard, or null on Ctrl+C or Ctrl+D
   const typedLine = async (prompt: string) => {
+    thinking = false
     keyboard.setPrompt(labelled(prompt))
-    if (!closed) keyboard.prompt()
+    keyboard.prompt()
     const next = await typedLines.next()
-    if (next.done) console.log() // Ctrl+D leaves the cursor on the prompt line
+    thinking = true
+    waiting--
+    if (next.done) console.log() // leaves the cursor on the prompt line
     return next.done ? null : next.value
   }
-  // prompt → the next piped line, written out after its prompt, or null when the input ends
-  const pipedLine = async (prompt: string) => {
+  // prompt → the next line that was not typed at this prompt, written out after it, or null
+  // when the input ends. That is every piped line, a line typed ahead while Scout was
+  // thinking, and every line after the first when several are pasted at once.
+  const unseenLine = async (prompt: string) => {
     const next = await typedLines.next()
+    waiting--
     if (!next.done) console.log(labelled(prompt) + next.value)
     return next.done ? null : next.value
   }
@@ -110,9 +134,10 @@ async function main() {
       trace,
       print: (line) => console.log(labelled(line)),
       log: (line) => console.error(line),
-      ask: (prompt) => (piped ? pipedLine(prompt) : typedLine(prompt)),
+      ask: (prompt) => (piped || waiting > 0 ? unseenLine(prompt) : typedLine(prompt)),
     })
   } finally {
+    thinking = false // the chat is over, so closing the keyboard is not the customer leaving
     keyboard.close()
   }
 }
