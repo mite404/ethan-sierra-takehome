@@ -1,6 +1,5 @@
-import { createInterface } from 'node:readline'
-import { Writable } from 'node:stream'
-import { styleText } from 'node:util'
+import { createInterface, type Interface } from 'node:readline'
+import { stripVTControlCharacters, styleText } from 'node:util'
 import { createAgent } from './agent'
 import { GOODBYE, runChat } from './chat'
 import { showLogo } from './logo'
@@ -26,21 +25,81 @@ const ERASE_LINE = '\r\x1b[2K' // back to the start of the line, then clear it
 
 const DOT_EVERY_MS = 350
 let dots: NodeJS.Timeout | undefined // redraws the status line while it is shown
+let status: string | null = null // the status on screen, kept so it can be drawn again
+let waiting = 0 // lines entered and not yet answered: typed ahead, or pasted several at once
 
-// Draws the status line in dim italics on the line the cursor is on, or erases it. Its
-// dots fill in from left to right and start over: 'thinking.', 'thinking..', 'thinking...'.
+// In a terminal the customer can type while Scout is thinking, so their input line is drawn
+// under the status line and stays live:
+//   thinking...
+//   You: and sk
+// `keyboard` is set only when a person is typing. Piped input has no input line.
+let keyboard: Interface | undefined
+// A dumb terminal cannot move the cursor, so it gets the status line alone, as piped input does.
+const CAN_MOVE_CURSOR = process.stdin.isTTY && process.stdout.isTTY && process.env.TERM !== 'dumb'
+let inputBelow = false // is the input line on screen, under the status line?
+
+// Draws the prompt and whatever the customer has typed so far, starting on the cursor's line.
+// ponytail: readline redraws from the row it last drew the prompt on, kept in `prevRows`,
+// which its docs do not list. It is reset because the status was erased and the cursor
+// moved since. If Node renames it, half-typed text wider than the terminal draws a row off.
+function drawPrompt(typing: Interface) {
+  Object.assign(typing, { prevRows: 0 })
+  typing.prompt(true) // true keeps what was typed
+}
+
+// Erases `rowsUp` rows above the cursor and everything below them.
+const eraseFrom = (rowsUp: number) => process.stdout.write(`\x1b[${rowsUp}A\r\x1b[J`)
+
+// Takes the status off the screen, with the input line under it, and leaves the cursor where
+// the status began. What the customer had typed is kept and drawn again with the next prompt.
+function eraseStatus() {
+  if (!keyboard || !inputBelow) return void process.stdout.write(ERASE_LINE)
+  eraseFrom(keyboard.getCursorPos().rows + 1)
+  inputBelow = false
+}
+
+// One frame of the status line: 'thinking..' and how many typed-ahead messages are waiting.
+function drawStatus(line: string) {
+  if (!keyboard) return void process.stdout.write(ERASE_LINE + line)
+  if (!inputBelow) {
+    process.stdout.write(`${line}\n`)
+    drawPrompt(keyboard)
+    inputBelow = true
+    return
+  }
+  // Save the cursor, rewrite the line above the input, and put the cursor back, so typing is never disturbed.
+  process.stdout.write(`\x1b7\x1b[${keyboard.getCursorPos().rows + 1}A${ERASE_LINE}${line}\x1b8`)
+}
+
+// How many typed-ahead messages are waiting, by count: none, one, more. 'N' is the count.
+const WAITING_NOTE = ['', ' (N message waiting)', ' (N messages waiting)']
+
+// A line entered while Scout is busy was typed ahead. Readline has just echoed it, so it is
+// taken off the screen, and it is written out as 'You: ...' when its turn comes.
+// ponytail: its rows are counted by characters. Emoji or CJK text wider than the terminal
+// can leave a stray row; measure the display width if that shows up.
+function hideTypedAhead(typing: Interface, line: string) {
+  const below = Number(inputBelow) // 1 when the line was typed under a status line, 0 when it was pasted
+  const width = below * stripVTControlCharacters(typing.getPrompt()).length + line.length // a pasted line has no prompt
+  eraseFrom(Math.floor(width / (process.stdout.columns || Infinity)) + 1 + below)
+  inputBelow = false
+  if (status !== null) showStatus(status) // drawn again, now counting the waiting line
+}
+
+// Draws the status line in dim italics, or erases it. Its dots fill in from left to right
+// and start over: 'thinking.', 'thinking..', 'thinking...'.
 // Piped output gets nothing, so a saved transcript holds no escape codes (ADR 32).
 function showStatus(text: string | null) {
   if (!process.stdout.isTTY) return
   clearInterval(dots)
-  process.stdout.write(ERASE_LINE)
-  if (text === null) return
+  status = text
+  if (text === null) return eraseStatus()
 
   const words = text.replace(/\.+$/, '') // 'thinking...' → 'thinking'
   let count = 0
   const draw = () => {
     count = (count % 3) + 1 // 1, 2, 3, 1, ...
-    process.stdout.write(ERASE_LINE + styleText(['dim', 'italic'], words + '.'.repeat(count)))
+    drawStatus(styleText(['dim', 'italic'], words + '.'.repeat(count) + WAITING_NOTE[Math.min(waiting, 2)].replace('N', String(waiting))))
   }
   draw()
   dots = setInterval(draw, DOT_EVERY_MS)
@@ -79,28 +138,24 @@ async function main() {
   // quietly where it used to crash with a write error.
   process.stdout.on('error', () => process.exit(0))
 
-  // While Scout is thinking the keyboard stays live, so the customer can type ahead, but
-  // what they type is not drawn: it would land on the status line and be half erased.
-  let thinking = false
-  let waiting = 0 // lines entered and not yet answered: typed ahead, or pasted several at once
-  const screen = new Writable({
-    write(chunk: Buffer, _encoding, done) {
-      if (!thinking) process.stdout.write(chunk)
-      done()
-    },
+  const piped = !process.stdin.isTTY
+  const typing = createInterface({ input: process.stdin, output: process.stdout })
+  if (CAN_MOVE_CURSOR) keyboard = typing
+  let thinking = false // true from the moment a line is taken until the next prompt
+  typing.on('line', (line) => {
+    const ahead = thinking || waiting > 0
+    waiting++
+    if (ahead && keyboard) hideTypedAhead(typing, line)
   })
-  const keyboard = createInterface({ input: process.stdin, output: screen, terminal: process.stdin.isTTY })
-  keyboard.on('line', () => waiting++)
-  const typedLines = keyboard[Symbol.asyncIterator]() // one typed line at a time, done on Ctrl+D
+  const typedLines = typing[Symbol.asyncIterator]() // one typed line at a time, done on Ctrl+D
   // A keyboard shows its own prompt and echoes what is typed. Input piped from a file or a
   // script does neither, and it ends while Scout is still answering, so each piped line is
   // written out after its prompt. A saved transcript then reads like the chat did.
-  const piped = !process.stdin.isTTY
   // Ctrl+C or Ctrl+D while Scout is thinking means the customer wants to leave, so the app
   // says goodbye at once and does not wait for the model.
   // ponytail: this exit skips the trace line of issued codes. Move the goodbye into runChat
   // behind a cancel signal if that line matters on this path.
-  keyboard.once('close', () => {
+  typing.once('close', () => {
     if (!thinking) return
     showStatus(null)
     console.log(GOODBYE)
@@ -109,8 +164,8 @@ async function main() {
   // prompt → the next line typed at the keyboard, or null on Ctrl+C or Ctrl+D
   const typedLine = async (prompt: string) => {
     thinking = false
-    keyboard.setPrompt(labelled(prompt))
-    keyboard.prompt()
+    typing.setPrompt(labelled(prompt))
+    drawPrompt(typing) // with anything typed while Scout was answering
     const next = await typedLines.next()
     thinking = true
     waiting--
@@ -138,7 +193,7 @@ async function main() {
     })
   } finally {
     thinking = false // the chat is over, so closing the keyboard is not the customer leaving
-    keyboard.close()
+    typing.close()
   }
 }
 
