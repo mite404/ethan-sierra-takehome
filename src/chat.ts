@@ -73,12 +73,14 @@ export async function runChat(options: {
       options.showStatus(null)
       trace(`mood: ${mood ?? 'none (apology response)'}`)
       options.print(`Scout: ${reply}`)
+      options.print('') // a blank line, so each side of the chat stands apart
       return true
     } catch (error) {
       options.showStatus(null)
       if (keyWasRejected(error)) throw error
       options.log(error instanceof Error ? error.message : String(error))
       options.print(RETRY_OFFER)
+      options.print('')
       return false
     }
   }
