@@ -160,16 +160,16 @@ describe('a verified order', () => {
 
 describe('plays for every order in the dataset', () => {
   it.each([
-    ['#W001', JOHN, ['share_tracking', 'offer_pairing']],
-    ['#W002', JANE, ['share_tracking', 'build_anticipation']],
-    ['#W003', 'alice.johnson@example.com', ['set_expectation']],
-    ['#W004', 'bob.brown@example.com', ['own_the_problem', 'flag_unknown_item']],
-    ['#W005', 'charlie.davis@example.com', ['share_tracking', 'flag_unknown_item']],
-    ['#W006', 'diana.evans@example.com', ['share_tracking', 'build_anticipation', 'flag_unknown_item']],
-    ['#W007', 'ethan.harris@example.com', ['set_expectation']],
-    ['#W008', 'fiona.clark@example.com', ['own_the_problem']],
-    ['#W009', 'george.hill@example.com', ['share_tracking', 'flag_unknown_item', 'offer_pairing']],
-    ['#W010', 'hannah.lewis@example.com', ['share_tracking', 'build_anticipation']],
+    ['#W001', JOHN, ['list_items', 'share_tracking', 'offer_pairing']],
+    ['#W002', JANE, ['list_items', 'share_tracking', 'build_anticipation']],
+    ['#W003', 'alice.johnson@example.com', ['list_items', 'set_expectation']],
+    ['#W004', 'bob.brown@example.com', ['list_items', 'own_the_problem', 'flag_unknown_item']],
+    ['#W005', 'charlie.davis@example.com', ['list_items', 'share_tracking', 'flag_unknown_item']],
+    ['#W006', 'diana.evans@example.com', ['list_items', 'share_tracking', 'build_anticipation', 'flag_unknown_item']],
+    ['#W007', 'ethan.harris@example.com', ['list_items', 'set_expectation']],
+    ['#W008', 'fiona.clark@example.com', ['list_items', 'own_the_problem']],
+    ['#W009', 'george.hill@example.com', ['list_items', 'share_tracking', 'flag_unknown_item', 'offer_pairing']],
+    ['#W010', 'hannah.lewis@example.com', ['list_items', 'share_tracking', 'build_anticipation']],
   ])('%s', (orderNumber, email, expectedPlays) => {
     const { playNames, plays } = lookup(createLookupOrder(), email, orderNumber)
 
