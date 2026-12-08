@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { createAgent } from './agent'
 import { defineTool } from './tool'
+import { createSearchProducts } from './tools/searchProducts'
 
 // The loop is tested offline with a fake model: a function that hands back scripted
 // responses and keeps every request it was sent. Response shapes are the ones seen in the
@@ -66,7 +67,7 @@ describe('one turn', () => {
     const result = await agent.turn("Where's my order? jane@example.com, #W002")
 
     expect(result).toEqual({ mood: 'trail_buddy', reply: 'Delivered! 🏔️' })
-    expect(lookupRun).toHaveBeenCalledWith(GOOD_ARGS)
+    expect(lookupRun).toHaveBeenCalledWith(GOOD_ARGS, false) // false: no reply this turn was calm_direct
     expect(requests).toHaveLength(2)
     expect(requests[1].messages).toEqual([
       { role: 'system', content: SYSTEM_PROMPT },
@@ -672,5 +673,35 @@ describe('a model call that fails', () => {
       { role: 'tool', tool_call_id: 'call_1', content: JSON.stringify(LOOKUP_RESULT) },
       { role: 'user', content: 'Are you there?' },
     ])
+  })
+})
+
+describe('a search for a customer the model has called frustrated', () => {
+  // Measured live on 2026-12-08 with `npm run sim`: "This is ridiculous, I've asked twice. Do
+  // you have a jetpack or not??" ended in the apology response in 9 of 10 chats. The first
+  // reply was calm_direct and was rejected because nothing had searched. The search then
+  // returned the pairs_well play, the next calm_direct reply named the pairing, and that
+  // second rejection ended the turn.
+  it('returns no selling play and no pairing once a reply this turn was calm_direct', async () => {
+    const requests: ModelRequest[] = []
+    const script = [
+      says('calm_direct', 'Sorry about that. No jetpacks here.', 'frustrated'),
+      callsTool('search_products', { query: 'jetpack', product: 'jetpack', tags: [], intent: 'specific' }),
+      says('calm_direct', "Sorry for the runaround. Yes, we have Ishmeet's Jetpack.", 'frustrated'),
+    ]
+    const model: Model = (request) => {
+      requests.push(structuredClone(request))
+      return Promise.resolve(script[Math.min(requests.length, script.length) - 1])
+    }
+    const agent = createAgent({ model, tools: [createSearchProducts()], systemPrompt: SYSTEM_PROMPT })
+    const steps: Step[] = []
+
+    await agent.turn("This is ridiculous, I've asked twice. Do you have a jetpack or not??", (step) => steps.push(step))
+
+    const searched = steps.flatMap((step) => (step.step === 'tool_result' ? [step.result] : [])) // steps → what the model was sent back
+    expect(searched).toHaveLength(1)
+    expect(searched[0]).toContain("Ishmeet's Jetpack") // the answer is still there
+    expect(searched[0]).not.toContain('"sell":true')
+    expect(searched[0]).not.toContain('Hairbrush') // the pairing the search holds for a jetpack
   })
 })
