@@ -30,6 +30,16 @@ const INDEX = CATALOG.map((product) => ({
   words: wordsIn([product.ProductName, product.Description, ...product.Tags].join(' ')),
 }))
 
+// Did the search ask for this product itself? True when a search word is in its name, or its
+// SKU was typed: 'protein bars' asks for the Protein Bars, and 'day hike snack' does not.
+// ponytail: any one word of the name counts, so 'pro' asks for both the Skis and the Hairbrush.
+// Require the last word of the name if real chats show a wrong warning.
+const asksFor = (product: Product, searched: string) => {
+  const nameWords = wordsIn(product.ProductName)
+  const skus: string[] = searched.toUpperCase().match(/[A-Z0-9]+/g) ?? []
+  return [...wordsIn(withJoinedPairs(searched))].some((w) => nameWords.has(w)) || skus.includes(product.SKU)
+}
+
 // Product → what a search result says about it
 const toMatch = (product: Product) => ({
   name: product.ProductName,
@@ -124,7 +134,10 @@ export function createSearchProducts() {
       const pairing = (intent === 'specific' && !pairingOffered && top && pairingsFor([top], 1)[0]) || null
       if (pairing) pairingOffered = true
 
-      const newLowStock = matches.filter((p) => availabilityOf(p.Inventory) === 'selling_fast' && !lowStockFlagged.has(p.SKU))
+      // Only for a product the customer asked for. When Scout is the one suggesting it,
+      // urgency reads as pushy. The model's intent label is not used: live, it called
+      // "do you have protein bars?" browsing in 18 of 20 chats.
+      const newLowStock = matches.filter((p) => availabilityOf(p.Inventory) === 'selling_fast' && !lowStockFlagged.has(p.SKU) && asksFor(p, `${query} ${product}`))
       newLowStock.forEach((p) => lowStockFlagged.add(p.SKU))
 
       return {

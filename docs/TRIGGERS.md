@@ -98,7 +98,7 @@ none; always none when intent is `browsing`).
 | `two_picks` | intent is `browsing` and there are 2 or more matches | Offer the top two, one line each, then ask which fits. | |
 | `ask_one_question` | there are no matches | Say nothing matched, then ask one question about what they will be doing. | |
 | `pairs_well` | intent is `specific` and `pairing` is present | Answer their question about the product first. Then add one light sentence naming the `pairing` product and why it goes with theirs. Say it once and do not push. | yes |
-| `low_stock` | any match is `selling_fast` | Mention once that it is selling fast. If the customer asked how many are left, first say you cannot share exact numbers. No pressure. | yes |
+| `low_stock` | a match is `selling_fast` and the query or `product` has a word of its name, or its SKU | Mention once that it is selling fast. If the customer asked how many are left, first say you cannot share exact numbers. No pressure. | yes |
 
 `pairing` is picked for the top match with the same scoring as order pairings above: the
 in-stock product sharing the most tags, with at least one. The Red Shoes and the Lampshade
