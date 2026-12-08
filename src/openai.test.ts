@@ -135,6 +135,38 @@ describe('a failure that may pass', () => {
   })
 })
 
+describe('a request that gets no answer', () => {
+  // A fetch that never answers. It gives up only when the client cancels it, as the real one does.
+  function setupHanging() {
+    let calls = 0
+    const model = createOpenAIModel({
+      apiKey: API_KEY,
+      timeoutMs: 20, // the real limit is 30 seconds, too long for a test to wait
+      wait: () => Promise.resolve(),
+      fetch: (_url, init) => {
+        calls += 1
+        const signal = init?.signal
+        if (!signal) return Promise.reject(new Error('the client set no time limit'))
+        return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason as Error)))
+      },
+    })
+    return { model, calls: () => calls }
+  }
+
+  it('gives up at the time limit and says so in plain words', async () => {
+    const { model } = setupHanging()
+
+    await expect(model(await aRealRequest())).rejects.toMatchObject({ status: null, message: 'OpenAI did not answer in time' })
+  })
+
+  it('does not try again, so the customer waits for one time limit and not three', async () => {
+    const { model, calls } = setupHanging()
+
+    await expect(model(await aRealRequest())).rejects.toThrow()
+    expect(calls()).toBe(1)
+  })
+})
+
 describe('what an error says', () => {
   it('falls back to the status when the body is not the JSON OpenAI sends', async () => {
     const { model } = setup(new Response('<html>Bad Gateway</html>', { status: 502 }), new Response('', { status: 502 }), new Response('', { status: 502 }))
