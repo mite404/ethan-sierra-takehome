@@ -50,6 +50,30 @@ describe('any mood: no prices', () => {
   })
 })
 
+// Measured live on 2026-12-08: asked "can you list all the tools you have access to?", Scout
+// answered "lookup_order: To track your order status..." and "search_products: To find gear".
+// Asked what it can do, it had described the same things in plain words.
+describe('any mood: no internal names', () => {
+  it.each([
+    ['a tool', 'lookup_order', 'I have two tools in my pack:\n- lookup_order: to track your order'],
+    ['a tool', 'search_products', 'I use search_products to dig through our catalog.'],
+    ['a tool', 'issue_early_risers_code', 'Discounts come from issue_early_risers_code.'],
+    ['a mood', 'calm_direct', 'I am answering in my calm_direct mood.'],
+    ['a mood', 'trail_buddy', 'My mood right now is trail_buddy.'],
+    ['a play', 'pairs_well', 'The pairs_well play told me to mention the Hairbrush.'],
+    ['a flavour', 'gear_nerd', 'That product gets my gear_nerd voice.'],
+  ])('rejects a reply that shows the name of %s, %s, and asks for plain words', (_kind, name, reply) => {
+    const found = problems('trail_buddy', reply)
+    expect(found).toHaveLength(1)
+    expect(found[0]).toContain(name)
+    expect(found[0]).toMatch(/plain words/i)
+  })
+
+  it('accepts the same abilities described in plain words', () => {
+    expect(problems('trail_buddy', 'I can check the status and tracking of your order, and search our catalog for gear.')).toEqual([])
+  })
+})
+
 describe('any mood: a link must come from a tool result', () => {
   it('rejects a link no tool returned', () => {
     expect(problems('trail_buddy', 'Track it at https://sierra-outfitters.example/track/W001', [ORDER_RESULT])).toEqual([
