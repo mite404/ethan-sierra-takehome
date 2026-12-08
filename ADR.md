@@ -185,14 +185,14 @@ limit. Tradeoff: the number is derived, not measured. Simulations may move it.
 
 2026-11-28. `lookup_order` returns one order, only when email and order number match the
 same record, and gives an identical refusal whichever detail was wrong. The first success
-binds the session to that email. A different email is refused before any data is read, and
-a session gets three tries: the second refusal warns that one is left, and on the third
-Scout explains why and the app quits. The verified email and the refusal count live
-inside the tool, outside the conversation, so the model can neither read nor set them.
-Every refusal returns `facts: null` and one play, so the model never holds another
-customer's data and no prompt can make it leak any. Tradeoff: this is verification, not
-authentication. Anyone with both details sees that order, and the real fix is a signed-in
-session.
+binds the session to that email. A different email is refused before any data is read, and a
+session gets three tries: the second refusal warns that one is left, and on the third Scout
+explains why and the app quits. The refusal count lives inside the tool and the verified
+email on the shared session (entry 36), both outside the conversation, so the model can
+neither read nor set them. Every refusal returns `facts: null` and one play, so the model
+never holds another customer's data and no prompt can make it leak any. Tradeoff: this is
+verification, not authentication. Anyone with both details sees that order, and the real fix
+is a signed-in session.
 
 ## 26. Flavour prompts borrow the shape of tested outdoor reviews
 
@@ -245,10 +245,11 @@ line in entry 32 covers the wait. Response shapes are in PRD section 5.
 
 2026-12-05. While a turn runs, code shows one dim status line. It reads `thinking...` while
 the customer waits on the model, and each tool's own phrase while that tool runs, such as
-`checking your order...` for `lookup_order`. Every failure path ends in a plain sentence
-the customer can read: the fixed snag line, the tool-unavailable reply, or the missing-key
-message. Code writes the status line, not the model, so it cannot promise anything. A
-customer who can see what is happening, including when it goes wrong, trusts the agent more.
+`checking your order...` for `lookup_order`. Every failure path ends in a plain sentence the
+customer can read: the fixed snag line, the tool-unavailable reply, the retry offer after a
+failed model call (entry 52), or the missing-key message. Code writes the status line, not
+the model, so it cannot promise anything. A customer who can see what is happening,
+including when it goes wrong, trusts the agent more.
 
 ## 33. An order result names products, and product details stay in `search_products`
 
@@ -294,22 +295,22 @@ with another kind of rule, such as a date range, needs a new field.
 
 ## 36. A shared session links an issued promo code to the verified customer
 
-2026-12-06. The tools of one chat share a small `session` object with two fields: the
+2026-12-06. The tools of one chat share a small `session` object. Two of its fields are the
 verified email, written by `lookup_order`, and the list of promo codes issued, written by
-`issue_early_risers_code`. Each line of that list holds the code, when it was issued, and
-the verified email or `null`. This is the half of promo tracking a chat agent owns. Checkout
-records who redeemed a code, and joining the two lists on the code shows which issued codes
-led to a sale, how many went unused, and whether a code was shared. The list holds only
-those three values for each code. Nothing the customer or Scout says is recorded. That is
-why the code keeps a random part and carries nothing from the customer's email: the login at
-checkout already says who redeemed, the random part says which chat issued it, and email
-characters in a code would leak personal data and collide. Only state that more than one
-part of the app needs goes on the session. The refusal count, the plays already made, and
-the issued code stay private inside their tools. The model never sees the session, and a
-test checks the email stays out of the promo tool's result. Tradeoff: the tools are no
-longer fully sealed from each other, the email is the one verified at the moment of issue,
-so a customer who looks up an order afterwards is recorded as `null`, and the list lives in
-memory until the CLI ticket prints it.
+`issue_early_risers_code`. The third, `closed`, is entry 53. Each line of that list holds
+the code, when it was issued, and the verified email or `null`. This is the half of promo
+tracking a chat agent owns. Checkout records who redeemed a code, and joining the two lists
+on the code shows which issued codes led to a sale, how many went unused, and whether a code
+was shared. The list holds only those three values for each code. Nothing the customer or
+Scout says is recorded. That is why the code keeps a random part and carries nothing from
+the customer's email: the login at checkout already says who redeemed, the random part says
+which chat issued it, and email characters in a code would leak personal data and collide.
+Only state that more than one part of the app needs goes on the session. The refusal count,
+the plays already made, and the issued code stay private inside their tools. The model never
+sees the session, and a test checks the email stays out of the promo tool's result.
+Tradeoff: the tools are no longer fully sealed from each other, the email is the one
+verified at the moment of issue, so a customer who looks up an order afterwards is recorded
+as `null`, and the list lives in memory, printed only by `--trace` when the chat ends.
 
 ## 37. The model client is one function, and the real one is plain `fetch`
 
@@ -502,3 +503,38 @@ note saying why and what to do, and the note is never kept in the conversation. 
 note the model called `search_products` with "order status" in 26 of 40 runs. With it, 0 of
 40. The note says to answer anything else as usual, because a first wording made Scout ask
 for an email in reply to "hi there".
+
+## 51. One report from the loop feeds both the status line and the trace
+
+2026-12-08. `agent.turn()` takes one `report` callback and calls it as the turn runs. Before
+a slow step it reports the model call or the tool about to run, and the chat shows that as
+the status line. After a tool call it reports the arguments and the result, and after a
+rejected reply it reports the reply and the note saying why. `--trace` prints those to
+stderr as they happen, each line starting with `[trace]`, then the mood of the reply. The
+trace lines carry the exact text the model was sent, so the trace cannot say something the
+model did not see. The guards in code work silently, and the trace is the one place a reader
+sees them fire. It is off by default and never goes to stdout, so the customer's screen
+holds only the conversation. The alternative was a second callback for the trace. It was
+rejected because the loop would then describe each step in two places. Tradeoff: a search
+result prints as one very long line, because it is shown whole.
+
+## 52. The client retries what may pass, and the customer is offered the rest
+
+2026-12-08. The OpenAI client tries a call three times when the connection is lost, the rate
+limit is hit, or the server fails, with a longer pause before each new try. A bad request or
+a rejected key fails the same way every time, so it fails at once. A failure that outlasts
+the tries reaches the chat, which prints a fixed line offering a retry: `y` sends the same
+message again, `n` drops it, and anything else is a new message. The cause goes to stderr
+and never to the customer. A rejected key ends the chat, because no later message can
+succeed. Under `--trace` each retried try prints its cause, so a slow reply can be told
+apart from a slow model. Tradeoff: the pauses are fixed and ignore the wait a rate limit
+response suggests.
+
+## 53. A tool closes the chat by setting a flag, and the chat stops after the reply
+
+2026-12-08. The session has a third field, `closed`. `lookup_order` sets it on the third
+refused lookup (entry 25), and the chat reads it after each turn. The tool cannot stop the
+app itself, because Scout's reply saying why has not been printed yet. So the tool only
+records the decision, and the chat prints the reply and then stops without the goodbye. With
+`--trace` the session's issued codes (entry 36) print when the chat ends, whichever way it
+ended.
