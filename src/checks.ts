@@ -107,6 +107,23 @@ export function productsNotLookedUp(customerMessage: string, toolsCalled: string
   )
 }
 
+// ponytail: a word list. "Do you recommend I return it?" also asks for a search, which costs
+// one model call. "I need a gift for my dad" is not spotted, and Scout asks a question back
+// there. Add phrases here if real chats show a miss.
+const ASKS_FOR_A_RECOMMENDATION = /\b(recommend\w*|suggest\w*)\b|\bwhat should i (bring|pack|get|buy|take)\b/i
+
+/**
+ * Finds a recommendation request that nothing searched for. Asked what to take camping, the
+ * live model often answered from memory and named tents and stoves, which the store does not sell.
+ * @param toolsCalled The names of the tools the model called this turn. Only a search this
+ * turn counts, because an earlier search answered an earlier question.
+ * @returns One problem worded to follow "Problem: ", or none when the reply may be sent.
+ */
+export function recommendationNotSearched(customerMessage: string, toolsCalled: string[]): string[] {
+  if (toolsCalled.includes('search_products') || !ASKS_FOR_A_RECOMMENDATION.test(customerMessage)) return []
+  return ['the customer asked for a recommendation, and search_products has not looked this turn. Call search_products before you reply, and recommend only products it returns']
+}
+
 // ponytail: word lists. A customer who asks "can I save money?" does not unlock the
 // promotion, so Scout stays quiet about it. Add words here if real chats show a miss.
 const PROMOTION_IN_REPLY = /early risers|promo|discount/i
