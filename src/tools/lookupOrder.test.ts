@@ -10,7 +10,7 @@ type LookupTool = ReturnType<typeof createLookupOrder>
 
 // Calls the tool the way the agent loop will: through dispatch, with JSON arguments.
 function lookup(tool: LookupTool, email: string, orderNumber: string) {
-  const text = newTurn([tool]).dispatch('lookup_order', JSON.stringify({ email, orderNumber }))
+  const text = newTurn([tool]).dispatch('lookup_order', JSON.stringify({ email, orderNumber }), false, [`my email is ${email}`]) // the customer typed this email
   const result: { facts: Record<string, unknown> | null; plays: { play: string; hint: string; sell?: true }[] } = JSON.parse(text)
   return { text, facts: result.facts, plays: result.plays, playNames: result.plays.map((p) => p.play) }
 }
@@ -323,5 +323,20 @@ describe('every email against every order in the dataset', () => {
     }
 
     expect(wrong).toEqual([])
+  })
+})
+
+describe('an email counts as typed however the customer wrote it', () => {
+  // The lookup only accepts an email the customer typed. That check must never turn away
+  // their real email because of capitals or the punctuation around it.
+  it.each([
+    ['in capitals', 'My email is JANE.SMITH@EXAMPLE.COM and the order is W002'],
+    ['at the end of a sentence', 'order W002, email jane.smith@example.com.'],
+    ['in angle brackets', 'Jane Smith <jane.smith@example.com> order #W002'],
+    ['after a colon with no space', 'email:jane.smith@example.com, order:w002'],
+    ['in an earlier message', 'jane.smith@example.com'],
+  ])('finds the order when the email was typed %s', (_how, said) => {
+    const text = newTurn([createLookupOrder()]).dispatch('lookup_order', JSON.stringify({ email: JANE, orderNumber: 'W002' }), false, [said, 'it is order W002'])
+    expect(JSON.parse(text).facts).toMatchObject({ status: 'in-transit' })
   })
 })

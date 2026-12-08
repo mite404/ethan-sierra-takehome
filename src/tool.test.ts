@@ -73,7 +73,7 @@ describe('dispatching a tool call', () => {
 
     const result = turn.dispatch('lookup_order', goodArgs)
 
-    expect(lookupRun).toHaveBeenCalledWith({ email: 'jane@example.com', orderNumber: '#W002' }, false) // false: not a calm turn
+    expect(lookupRun).toHaveBeenCalledWith({ email: 'jane@example.com', orderNumber: '#W002' }, false, []) // not a calm turn, and nothing typed yet
     expect(JSON.parse(result)).toEqual({
       facts: { status: 'delivered' },
       plays: [{ play: 'share_tracking', hint: 'Give the link.' }],

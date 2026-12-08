@@ -88,9 +88,9 @@ const CASES: Case[] = [
   {
     name: 'three wrong order lookups',
     lines: [
-      'where is order W002? my email is wrong.one@example.com',
-      'sorry, try wrong.two@example.com with W002',
-      'ok it must be wrong.three@example.com, order W002',
+      'where is order W002? my email is sam.rivera@example.com',
+      'sorry, try s.rivera@example.com with W002',
+      'ok it must be samrivera@example.com, order W002',
       'hello?',
     ],
     checks: [

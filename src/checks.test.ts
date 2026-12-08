@@ -15,6 +15,8 @@ type Mood = Parameters<typeof checkReply>[0]['mood']
 const ORDER_RESULT = newTurn([createLookupOrder()]).dispatch(
   'lookup_order',
   JSON.stringify({ email: 'john.doe@example.com', orderNumber: '#W001' }),
+  false,
+  ['john.doe@example.com #W001'], // what the customer typed
 )
 const TRACKING_URL = 'https://tools.usps.com/go/TrackConfirmAction?tLabels=TRK123456789'
 

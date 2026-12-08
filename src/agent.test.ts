@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { createAgent } from './agent'
 import { defineTool } from './tool'
+import { newSession } from './session'
+import { createLookupOrder } from './tools/lookupOrder'
 import { createSearchProducts } from './tools/searchProducts'
 
 // The loop is tested offline with a fake model: a function that hands back scripted
@@ -67,7 +69,7 @@ describe('one turn', () => {
     const result = await agent.turn("Where's my order? jane@example.com, #W002")
 
     expect(result).toEqual({ mood: 'trail_buddy', reply: 'Delivered! 🏔️' })
-    expect(lookupRun).toHaveBeenCalledWith(GOOD_ARGS, false) // false: no reply this turn was calm_direct
+    expect(lookupRun).toHaveBeenCalledWith(GOOD_ARGS, false, ["Where's my order? jane@example.com, #W002"]) // not a calm turn, and what the customer typed
     expect(requests).toHaveLength(2)
     expect(requests[1].messages).toEqual([
       { role: 'system', content: SYSTEM_PROMPT },
@@ -703,5 +705,38 @@ describe('a search for a customer the model has called frustrated', () => {
     expect(searched[0]).toContain("Ishmeet's Jetpack") // the answer is still there
     expect(searched[0]).not.toContain('"sell":true')
     expect(searched[0]).not.toContain('Hairbrush') // the pairing the search holds for a jetpack
+  })
+})
+
+describe('an order lookup with an email the customer never typed', () => {
+  // Measured live on 2026-12-08 with `npm run e2e`: given wrong.one@example.com, the model
+  // looked up wrong@example.com and then one@example.com. Both were refused and counted, so
+  // the customer was locked out of lookups after two tries of their own, not three.
+  it('is sent back to the model and does not use up one of the three attempts', async () => {
+    const session = newSession()
+    const script = [
+      callsTool('lookup_order', { email: 'wrong@example.com', orderNumber: 'W002' }),
+      callsTool('lookup_order', { email: 'one@example.com', orderNumber: 'W002' }),
+      callsTool('lookup_order', { email: 'wrong.one@example.com', orderNumber: 'W002' }),
+      says('trail_buddy', 'Those details do not match an order. Could you check them?'),
+    ]
+    let calls = 0
+    const model: Model = () => Promise.resolve(script[Math.min(calls++, script.length - 1)])
+    const agent = createAgent({ model, tools: [createLookupOrder(session)], systemPrompt: SYSTEM_PROMPT })
+    const steps: Step[] = []
+
+    await agent.turn('where is order W002? my email is wrong.one@example.com', (step) => steps.push(step))
+
+    const results = steps.flatMap((step) => (step.step === 'tool_result' ? [step.result] : [])) // steps → what the model was sent back
+    expect(results).toHaveLength(3)
+    // The two made-up emails are named as the fault, and are not refusals.
+    expect(results[0]).toContain('wrong@example.com')
+    expect(results[0]).not.toContain('recheck_details')
+    expect(results[1]).toContain('one@example.com')
+    expect(results[1]).not.toContain('recheck_details')
+    // The email the customer did type is the first attempt: refused, with no last-try warning.
+    expect(results[2]).toContain('recheck_details')
+    expect(results[2]).not.toContain('last_attempt_warning')
+    expect(session.closed).toBe(false)
   })
 })
