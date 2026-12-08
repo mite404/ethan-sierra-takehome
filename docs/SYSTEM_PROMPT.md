@@ -60,7 +60,7 @@ The model reads these to decide when and how to call each tool.
 ```text
 lookup_order: Looks up one order by the customer's email and order number, and returns its status, items, and tracking link. Call it only when the customer has given both. Both must match the same order.
   email: The customer's email as they typed it, such as jane@example.com.
-  orderNumber: The order number as the customer typed it, such as #W002.
+  orderNumber: The order number, copied from the customer's message in whatever form they typed it. The tool accepts it with or without the # and in any letter case, so w002, W002, and #W002 all find the same order.
 ```
 
 ```text

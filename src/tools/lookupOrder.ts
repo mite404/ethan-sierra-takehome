@@ -67,7 +67,7 @@ export function createLookupOrder(session: Session = newSession()) {
     status: 'checking your order...',
     schema: z.strictObject({
       email: z.string().describe("The customer's email as they typed it, such as jane@example.com."),
-      orderNumber: z.string().describe('The order number as the customer typed it, such as #W002.'),
+      orderNumber: z.string().describe("The order number, copied from the customer's message in whatever form they typed it. The tool accepts it with or without the # and in any letter case, so w002, W002, and #W002 all find the same order."),
     }),
     // Offered only once the customer has typed an email and something with a digit that is
     // not part of that email. Given one of the two, the model used to call the tool with a
