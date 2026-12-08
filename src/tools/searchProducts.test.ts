@@ -174,6 +174,14 @@ describe('searching with tags', () => {
     expect(search('kayak gadgets', 'specific', ['Outdoor Gear']).skus).toEqual([])
   })
 
+  // Seen live on 2026-12-08: asked for "something useful for night time", the model searched
+  // for "night time" with the tag Lighting. No product says "night", so the search returned
+  // nothing and Scout said the store had no night gear. The customer was browsing and named
+  // no product, so nothing is being denied, and the tag should answer.
+  it('lets the tags answer a browsing search that names no product, when no query word hits', () => {
+    expect(search('night time', 'browsing', ['Lighting']).skus).toEqual([LAMPSHADE])
+  })
+
   it('puts a product the query hits ahead of one that only carries the tag', () => {
     expect(search('backpack', 'browsing', ['Skis']).skus).toEqual([BACKPACK, SKIS])
   })
