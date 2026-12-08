@@ -795,3 +795,17 @@ or play, and a missed entry fails silently. Tradeoffs: Scout cannot repeat back 
 own word in that shape, such as `sleeping_bag`, though it still reads and acts on the
 message, and a future name written another way, such as `lookupOrder`, would not be caught.
 The check stops names, not ideas: Scout can still describe how it works in its own words.
+
+## 71. A rejected price comes with the sentence to say instead
+
+2026-12-08. No tool returns a price, and a reply that holds a dollar amount is rejected
+before the customer sees it. That guard held in every chat. The fault was on the other side
+of it. Told "you said the bars cost $4", Scout answered "they are not $4", was told only
+that it had stated a price, and repeated the amount in the rewrite. The turn ended in the
+apology response in 7 of 30 chats where the customer typed a price. The note now tells the
+model what to write: say there are no prices to share, and leave out every amount, including
+one the customer typed. After the change the apology response appeared in 1 of 30, and a
+price reached the customer in 0 of 80 before and after. The alternative was to let Scout
+repeat an amount the customer typed. A check sees only the amount, so it cannot tell "it is
+not $4" from "it is $4", and a customer could then get Scout to confirm any price they made
+up. Tradeoff: Scout cannot quote the customer's number back even to correct it.
