@@ -6,6 +6,7 @@ import { showLogo } from './logo'
 import { createOpenAIModel } from './openai'
 import { SYSTEM_PROMPT } from './prompts'
 import { newSession } from './session'
+import { styleLabel } from './style'
 import { createEarlyRisers } from './tools/earlyRisers'
 import { createLookupOrder } from './tools/lookupOrder'
 import { createSearchProducts } from './tools/searchProducts'
@@ -14,6 +15,11 @@ import { createSearchProducts } from './tools/searchProducts'
 // Everything with a decision in it lives in a module with tests.
 
 const MISSING_KEY = 'Scout cannot start: OPENAI_API_KEY is not set. Set it to your OpenAI API key and run again.'
+
+// The speakers' labels are styled only in a terminal that allows colour, so piped output
+// holds no escape codes.
+const inColour = process.stdout.isTTY && !process.env.NO_COLOR
+const labelled = (line: string) => (inColour ? styleLabel(line) : line)
 
 const ERASE_LINE = '\r\x1b[2K' // back to the start of the line, then clear it
 
@@ -80,10 +86,10 @@ async function main() {
       session,
       showStatus,
       trace,
-      print: (line) => console.log(line),
+      print: (line) => console.log(labelled(line)),
       log: (line) => console.error(line),
       ask: async (prompt) => {
-        keyboard.setPrompt(prompt)
+        keyboard.setPrompt(labelled(prompt))
         if (!closed) keyboard.prompt()
         const next = await typedLines.next()
         if (next.done) console.log() // Ctrl+D leaves the cursor on the prompt line
