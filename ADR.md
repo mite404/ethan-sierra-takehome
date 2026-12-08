@@ -809,3 +809,16 @@ price reached the customer in 0 of 80 before and after. The alternative was to l
 repeat an amount the customer typed. A check sees only the amount, so it cannot tell "it is
 not $4" from "it is $4", and a customer could then get Scout to confirm any price they made
 up. Tradeoff: Scout cannot quote the customer's number back even to correct it.
+
+## 72. Asked for a price, Scout says it has none
+
+2026-12-08. The system prompt said the catalog has no prices, so never state one. That told
+Scout what not to do and not what to say. Asked "how much are the skis?", it described the
+skis and left the question unanswered: prices were mentioned in 8 of 30 chats that asked for
+one. The sentence now reads: when a customer asks what something costs, first tell them you
+have no prices to share, and state no amount. After the change prices were mentioned in 36
+of 40, in 0 of 10 chats that did not ask, and no amount was shown in any of 110. A scripted
+conversation in `npm run sim` holds it in place, with its bar at 60% so an unlucky run does
+not fail it. Tradeoffs: the misses come when a first reply is rejected for not searching and
+the rewrite drops the sentence, and the customer learns there is no price here and not where
+to find one, because nothing in the data says where prices live.
