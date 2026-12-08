@@ -107,6 +107,23 @@ export function productsNotLookedUp(customerMessage: string, toolsCalled: string
   )
 }
 
+// ponytail: word lists. A customer who asks "can I save money?" does not unlock the
+// promotion, so Scout stays quiet about it. Add words here if real chats show a miss.
+const PROMOTION_IN_REPLY = /early risers|promo|discount/i
+const CUSTOMER_ASKED_FOR_ONE = /\b(promo\w*|discounts?|deals?|coupons?|sales?|early risers?)\b/i
+
+/**
+ * Finds a reply that brings up the promotion before the customer has asked. The customer
+ * has to ask for it, and the live model listed it anyway when asked what it can do.
+ * @param customerSaid Every message the customer has typed this session. Asking once, in
+ * any turn, allows the promotion for the rest of the chat.
+ * @returns One problem worded to follow "Problem: ", or none when the reply may be sent.
+ */
+export function promotionNotAskedFor(replyText: string, customerSaid: string[]): string[] {
+  if (!PROMOTION_IN_REPLY.test(replyText) || customerSaid.some((said) => CUSTOMER_ASKED_FOR_ONE.test(said))) return []
+  return ['it brings up the Early Risers Promotion, and the customer has not asked about a promotion or a discount. Leave the promotion out']
+}
+
 /**
  * Checks a reply before the customer sees it. Pure: the same reply and tool results always
  * give the same answer.

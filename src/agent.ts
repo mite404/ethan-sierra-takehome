@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { checkReply, productsNotLookedUp } from './checks'
+import { checkReply, productsNotLookedUp, promotionNotAskedFor } from './checks'
 import { replySchema } from './prompts'
 import { newTurn, toOpenAITool } from './tool'
 
@@ -71,13 +71,24 @@ function readReply(choice: Choice): { reply: Reply } | { problem: string } {
 }
 
 // Choice → the reply to send, or the problems that stop it: it could not be read, or it
-// breaks a rule in src/checks.ts, or it answers about a product nothing looked up this turn.
+// breaks a rule in src/checks.ts, or it answers about a product nothing looked up this turn,
+// or it brings up the promotion before the customer has asked.
 // `sameMood` says whether the rewrite must keep its mood.
-function judgeReply(choice: Choice, toolResults: string[], asked: string, toolsCalled: string[]): { reply: Reply } | { problems: string[]; sameMood: boolean } {
+function judgeReply(
+  choice: Choice,
+  toolResults: string[],
+  asked: string,
+  toolsCalled: string[],
+  customerSaid: string[],
+): { reply: Reply } | { problems: string[]; sameMood: boolean } {
   const read = readReply(choice) // Choice → reply, or the problem with it
   if ('problem' in read) return { problems: [read.problem], sameMood: false }
   // reply → the rules it breaks, then the products it should have searched for
-  const problems = [...checkReply(read.reply, toolResults), ...productsNotLookedUp(asked, toolsCalled, toolResults)]
+  const problems = [
+    ...checkReply(read.reply, toolResults),
+    ...productsNotLookedUp(asked, toolsCalled, toolResults),
+    ...promotionNotAskedFor(read.reply.reply, customerSaid),
+  ]
   return problems.length === 0 ? read : { problems, sameMood: true }
 }
 
@@ -161,7 +172,7 @@ export function createAgent(options: {
           continue
         }
 
-        const judged = judgeReply(choice, toolResults, customerMessage, toolsCalled) // Choice → reply, or what is wrong with it
+        const judged = judgeReply(choice, toolResults, customerMessage, toolsCalled, customerSaid) // Choice → reply, or what is wrong with it
         if ('reply' in judged) {
           history.push({ role: 'assistant', content: choice.message.content })
           const { mood, reply } = judged.reply // `feeling` only steers the mood, so it stays here
