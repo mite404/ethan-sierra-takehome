@@ -538,3 +538,34 @@ app itself, because Scout's reply saying why has not been printed yet. So the to
 records the decision, and the chat prints the reply and then stops without the goodbye. With
 `--trace` the session's issued codes (entry 36) print when the chat ends, whichever way it
 ended.
+
+## 54. Code keeps the promotion out of a reply until the customer asks
+
+2026-12-08. The customer has to ask for the Early Risers Promotion. The prompt said not to
+bring it up, and asked "what can you do?" the live model named it in 20 of 20 chats. It was
+reading back the prompt's own list of what Scout helps with, which included the promotion.
+Two changes fix it. The promotion was taken off that list, and the loop now sends back any
+reply that mentions the promotion or a discount when the customer has not typed a word such
+as promo, discount, deal, coupon, sale or early risers in the session. Asking once allows it
+for the rest of the chat. With the guard alone the promotion reached the customer in 0 of 20
+chats, but every one cost a second model call. With the list changed as well, the guard
+stepped in for 2 of 20, and a question about discounts still got the promotion in 20 of 20.
+The alternative was the prompt change alone, which leaves nothing to catch the model when it
+slips. Tradeoff: the word list is fixed, so a customer who asks "can I save money?" is not
+told about the promotion.
+
+## 55. Reply layout comes from a play and one prompt line, and no check enforces it
+
+2026-12-08. Replies used to arrive as one solid block. Three things change that. Every
+verified order lookup returns a `list_items` play first, which asks for the status on one
+line, then each item on its own line starting with `- `, then the rest. One line in the
+prompt asks for short paragraphs with a blank line between them once a reply passes two
+sentences, and a blank line before and after a list. The CLI prints a blank line after
+everything Scout says. `- ` is the one Markdown mark a reply may use, because a terminal
+shows `**` and `#` as typed. Live, over 30 chats each on two orders, replies that listed the
+items went from 0 of 60 to 60 of 60 with the play, and replies with a blank line went from
+45 of 60 to 59 of 60 with the prompt line. No reply check rejects a badly laid-out reply,
+because a rejection costs a second model call and layout is not worth one. The play also
+fires on an order in `error`, since the customer still wants to know what was on it.
+Tradeoff: a product recommendation had a blank line in only 7 of 30 chats, and that is left
+alone.
