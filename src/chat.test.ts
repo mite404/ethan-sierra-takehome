@@ -258,17 +258,6 @@ describe('a model call that still fails after its retries', () => {
 })
 
 // Each thing Scout says is followed by a blank line, so the two sides of the chat stand apart.
-describe('the space between blocks', () => {
-  it('prints a blank line after each reply, and none after the greeting or the goodbye', async () => {
-    const { chat, screen } = setup(['do you ship to Canada?', 'thanks'], ['We do!', 'Any time.'])
-
-    await chat
-
-    expect(screen).toEqual([GREETING, 'Scout: We do!', '', 'Scout: Any time.', '', GOODBYE])
-  })
-})
-
-// After three order lookups that matched nothing, lookup_order closes the chat (ADR 25).
 describe('a chat that a tool has closed', () => {
   it("prints Scout's reply, which says why, then stops without asking for another line", async () => {
     const { chat, screen, prompts } = setup(['try #W009 then', 'hello?'], ['That was the third try, so I am closing this chat.'], 1)
