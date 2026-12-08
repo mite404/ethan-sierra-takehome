@@ -154,6 +154,18 @@ describe('messages sent too fast', () => {
     expect(screen.filter((line) => line === SLOW_DOWN)).toHaveLength(1)
     expect(requests).toHaveLength(11)
   })
+
+  it('keeps a retry offer open when the "y" that answers it is asked to wait, so the next "y" still retries', async () => {
+    const typedAt = [...TEN.map(() => 0), 0, 30_000]
+    const replies = [...TEN_REPLIES.slice(0, 9), fails(503, 'OpenAI 503: overloaded'), 'Found it.']
+    const { chat, screen, requests } = setup([...TEN, 'y', 'y'], replies, 0, false, typedAt)
+
+    await chat
+
+    expect(screen.slice(-7)).toEqual([RETRY_OFFER, '', SLOW_DOWN, '', 'Scout: Found it.', '', GOODBYE])
+    const lastAsked = requests[10].messages.flatMap((m) => (m.role === 'user' ? [m.content] : []))
+    expect(lastAsked.at(-1)).toBe('message 10') // the message the offer was for, and never the "y"
+  })
 })
 
 describe('leaving the chat', () => {
