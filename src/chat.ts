@@ -114,6 +114,7 @@ export async function runChat(options: {
     if (message === '') continue // nothing to answer
 
     const toSend: string | null = messageToSend(message, offered)
+    const wasOffered: string | null = offered
     offered = null
     if (toSend === null) continue
     const time = now()
@@ -122,6 +123,7 @@ export async function runChat(options: {
     if (refusal !== null) {
       options.print(refusal)
       options.print('')
+      offered = wasOffered // a refused line answers nothing, so a "y" typed again still retries
       continue
     }
     sentAt.push(time)
