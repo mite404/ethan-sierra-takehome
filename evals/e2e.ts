@@ -6,15 +6,20 @@ import { spawn } from 'node:child_process'
 // ponytail: one run per case, so it shows the app works, not how often. Rates are the
 // simulations' job.
 
-type Run = { stdout: string; stderr: string; code: number | null }
-type Case = { name: string; lines: string[]; env?: Record<string, string>; checks: [what: string, holds: (run: Run) => boolean][] }
+type Run = { stdout: string; stderr: string; code: number | null; signal: NodeJS.Signals | null }
+// `interrupt` sends that signal while the first model request is under way, as Ctrl+C in a
+// terminal does. `closeOutput` stops reading the app's output early, as `| head` does.
+type Case = { name: string; lines: string[]; env?: Record<string, string>; interrupt?: NodeJS.Signals; closeOutput?: true; checks: [what: string, holds: (run: Run) => boolean][] }
 
 // The code the Early Risers tool returned, read from the trace. → 'EARLY-XXXX', or undefined
 const issuedCode = (run: Run) => /\[trace\] issue_early_risers_code\(.*"code":"([^"]+)"/.exec(run.stderr)?.[1]
 
+const MID_REQUEST_MS = 2500 // the logo and greeting are out, and the model has not answered yet
+const noStackTrace = (run: Run) => !/^\s+at /m.test(run.stderr + run.stdout)
+
 const ESCAPE = '\u001b' // starts every colour and cursor code
-// Piped input is not echoed, so the first reply follows 'You: ' on the same line.
-const scoutReplies = (run: Run) => run.stdout.split('Scout: ').length - 1
+// Scout's replies, counted by the lines that start one. The greeting has no label.
+const scoutReplies = (run: Run) => run.stdout.match(/^Scout: /gm)?.length ?? 0
 
 const CASES: Case[] = [
   {
@@ -55,6 +60,8 @@ const CASES: Case[] = [
       ['the trace shows lookup_order returning in-transit', (run) => /\[trace\] lookup_order\(.*"status":"in-transit"/.test(run.stderr)],
       ['the reply holds the tracking link', (run) => run.stdout.includes('https://tools.usps.com/go/TrackConfirmAction?tLabels=TRK987654321')],
       ['the trace shows the mood', (run) => run.stderr.includes('[trace] mood: ')],
+      // A script that pipes lines in has no keyboard to echo them, so the app writes them out.
+      ['the transcript shows what was typed after each prompt', (run) => run.stdout.includes('\nYou: where is my order w002? my email is jane.smith@example.com\n') && run.stdout.includes('\nYou: quit\n')],
       ['says goodbye', (run) => run.stdout.includes('Happy trails!')],
     ],
   },
@@ -104,24 +111,83 @@ const CASES: Case[] = [
       ['the reply shows that same code', (run) => run.stdout.includes(issuedCode(run) ?? 'no code issued')],
     ],
   },
+  {
+    name: 'input nobody can read',
+    lines: ['\u0000\u0007\u001b[31m\u001b[2J', '}{][)(*&^%$#@!\\"', '🤖'.repeat(200), 'null', 'quit'],
+    checks: [
+      ['exits with code 0', (run) => run.code === 0],
+      ['Scout answers all four messages', (run) => scoutReplies(run) === 4],
+      ['shows no stack trace', noStackTrace],
+      ['says goodbye', (run) => run.stdout.includes('Happy trails!')],
+    ],
+  },
+  {
+    name: 'empty lines',
+    lines: ['', '   ', '\t', 'quit'],
+    checks: [
+      ['exits with code 0', (run) => run.code === 0],
+      ['Scout answers none of them', (run) => scoutReplies(run) === 0],
+      ['says goodbye', (run) => run.stdout.includes('Happy trails!')],
+    ],
+  },
+  ...(['SIGINT', 'SIGTERM'] as const).map(
+    (signal): Case => ({
+      name: `${signal} in the middle of a model request`,
+      lines: ['do you have a jetpack?'],
+      interrupt: signal,
+      checks: [
+        ['stops at once, by the signal', (run) => run.signal === signal],
+        ['shows no stack trace', noStackTrace],
+      ],
+    }),
+  ),
+  {
+    name: 'a clock setting that is not a date',
+    lines: ['hi'],
+    env: { SCOUT_NOW: 'banana' },
+    checks: [
+      ['stops with exit code 1', (run) => run.code === 1],
+      ['says what is wrong with it', (run) => run.stderr.includes('SCOUT_NOW is not a date: "banana"')],
+      ['shows no stack trace', noStackTrace],
+    ],
+  },
+  {
+    name: 'output that stops being read, as with | head',
+    lines: ['hi', 'what do you sell?', 'quit'],
+    closeOutput: true,
+    checks: [
+      ['shows no stack trace', noStackTrace],
+      ['does not report a write error', (run) => !run.stderr.includes('EPIPE')],
+    ],
+  },
 ]
 
-// Types every line into a new CLI process, then closes its input. → what it printed and its exit code
-function chat(lines: string[], env: Record<string, string> = {}): Promise<Run> {
+// Types every line into a new CLI process, then closes its input. → what it printed and how it ended
+function chat(c: Case): Promise<Run> {
   return new Promise((resolve, reject) => {
-    const child = spawn('npx', ['tsx', 'src/index.ts', '--trace'], { env: { ...process.env, ...env } })
+    // An interrupted app runs in a process group of its own, so the signal reaches every
+    // process in it, the way Ctrl+C does.
+    const child = spawn('npx', ['tsx', 'src/index.ts', '--trace'], { env: { ...process.env, ...c.env }, detached: c.interrupt !== undefined })
     let stdout = ''
     let stderr = ''
-    child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()))
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString()
+      if (c.closeOutput) child.stdout.destroy()
+    })
     child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString()))
+    child.stdin.on('error', () => {}) // the app may stop before all its input is written
     child.on('error', reject)
-    child.on('close', (code) => resolve({ stdout, stderr, code }))
-    child.stdin.end(lines.map((line) => `${line}\n`).join(''))
+    child.on('close', (code, signal) => resolve({ stdout, stderr, code, signal }))
+    const typed = c.lines.map((line) => `${line}\n`).join('')
+    const { interrupt } = c
+    if (interrupt === undefined) return child.stdin.end(typed)
+    child.stdin.write(typed) // input stays open, so only the signal can end the app
+    setTimeout(() => child.pid !== undefined && process.kill(-child.pid, interrupt), MID_REQUEST_MS)
   })
 }
 
 async function main() {
-  const runs = await Promise.all(CASES.map((c) => chat(c.lines, c.env))) // every case at once
+  const runs = await Promise.all(CASES.map((c) => chat(c))) // every case at once
   let failed = 0
   CASES.forEach((c, i) => {
     const broken = c.checks.filter(([, holds]) => !holds(runs[i]))
