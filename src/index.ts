@@ -76,10 +76,28 @@ async function main() {
 
   const keyboard = createInterface({ input: process.stdin, output: process.stdout })
   const typedLines = keyboard[Symbol.asyncIterator]() // one typed line at a time, done on Ctrl+D
-  // Input piped from a file ends while Scout is still answering. Lines already read are
-  // still handed over, but a closed keyboard cannot show a prompt.
+  // A keyboard shows its own prompt and echoes what is typed. Input piped from a file or a
+  // script does neither, and it ends while Scout is still answering, so each piped line is
+  // written out after its prompt. A saved transcript then reads like the chat did.
+  const piped = !process.stdin.isTTY
+  // Ctrl+C or Ctrl+D while Scout is answering closes the keyboard. The reply is still
+  // printed, but a closed keyboard cannot show a prompt.
   let closed = false
   keyboard.once('close', () => (closed = true))
+  // prompt → the next line typed at the keyboard, or null on Ctrl+D
+  const typedLine = async (prompt: string) => {
+    keyboard.setPrompt(labelled(prompt))
+    if (!closed) keyboard.prompt()
+    const next = await typedLines.next()
+    if (next.done) console.log() // Ctrl+D leaves the cursor on the prompt line
+    return next.done ? null : next.value
+  }
+  // prompt → the next piped line, written out after its prompt, or null when the input ends
+  const pipedLine = async (prompt: string) => {
+    const next = await typedLines.next()
+    if (!next.done) console.log(labelled(prompt) + next.value)
+    return next.done ? null : next.value
+  }
   try {
     await runChat({
       agent,
@@ -88,13 +106,7 @@ async function main() {
       trace,
       print: (line) => console.log(labelled(line)),
       log: (line) => console.error(line),
-      ask: async (prompt) => {
-        keyboard.setPrompt(labelled(prompt))
-        if (!closed) keyboard.prompt()
-        const next = await typedLines.next()
-        if (next.done) console.log() // Ctrl+D leaves the cursor on the prompt line
-        return next.done ? null : next.value
-      },
+      ask: (prompt) => (piped ? pipedLine(prompt) : typedLine(prompt)),
     })
   } finally {
     keyboard.close()
