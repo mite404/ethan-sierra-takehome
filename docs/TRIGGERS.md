@@ -115,6 +115,10 @@ the product. `low_stock` is returned once for each product; after that the produ
 longer triggers the play, though its `availability` is still reported. A search that offers no
 pairing (a `browsing` search, or a product with nothing to pair) does not use the offer up.
 
+Neither selling play is returned once a reply this turn used the `calm_direct` mood, and the
+search then carries no `pairing` (ADR entry 62). That search does not use up the pairing offer or
+a product's low-stock mention.
+
 ## issue_early_risers_code
 
 Facts: `code` or `null`, `percentOff` (10), `window` (the text

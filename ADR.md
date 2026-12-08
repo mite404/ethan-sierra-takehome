@@ -649,3 +649,39 @@ for the Protein Bars or the Lampshade and 0 of 20 on the day hike question. The 
 still sent once per product, and a search that does not name the product does not use it up.
 Tradeoff: one word of the name is enough, so "pro" asks for both the Skis and the Hairbrush,
 which cannot misfire today because neither is low on stock.
+
+## 61. Three checks beside the unit tests, kept in `evals/`
+
+2026-12-08. The unit tests use a fake model, so they cannot show how the live model behaves
+or whether the assembled CLI works. Three checks fill that gap. A unit test tries all 100
+pairings of an email and an order number, plus 90 second-customer pairings in a verified
+chat, because the privacy rule is small enough to check in full. `npm run e2e` starts the
+real CLI with piped input and reads what it printed, across 8 chats and 31 checks. `npm run
+sim` runs 12 scripted conversations against the live model several times each, where an
+`always` check must hold in every run and a `mostly` check in 80%. The last two need an API
+key and cost money, so they live in `evals/` and are not part of `npm test`. The simulations
+found the bug in entry 62 and the e2e found the one in entry 63. The alternative was more
+unit tests with a fake model, which would have found neither. Tradeoff: the simulations are
+not repeatable, so a pass is a rate and not a proof.
+
+## 62. A search in a calm turn sells nothing
+
+2026-12-08. "This is ridiculous, I've asked twice. Do you have a jetpack or not??" ended in
+the apology response in 9 of 10 chats. The first reply was `calm_direct` and was rejected
+because nothing had searched. The search then returned the `pairs_well` play with a pairing,
+the next `calm_direct` reply named it, and the calm mood rejects a product the customer did
+not ask for, which ended the turn. The plays told the model to sell and the mood told it not
+to. Now the loop remembers the mood of each rejected reply, and once one was `calm_direct`
+it tells the tool, which returns no pairing and no selling play. After the change the
+apology response appeared in 0 of 10 chats. The alternative was to drop the selling plays
+from the tool result in the loop, which would have used up the once-per-session pairing on a
+customer who never heard it. Tradeoff: a search that runs before any reply cannot know the
+mood, so it still carries the pairing, and the one rewrite covers that case.
+
+## 63. `SCOUT_NOW` reaches the CLI
+
+2026-12-08. The e2e chat that asks for the promotion with `SCOUT_NOW` set inside the window
+got no code. The CLI handed the tool its own clock, so the tool's default clock, the one
+that reads `SCOUT_NOW`, was never used. The unit test passed because it builds the tool
+without the CLI. The CLI now passes no clock. This is the kind of fault only a check of the
+assembled app finds.
