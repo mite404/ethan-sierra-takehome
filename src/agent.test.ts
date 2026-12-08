@@ -600,6 +600,26 @@ describe('a reply about a product nothing has looked up', () => {
     // the system prompt, the question, the rejected reply, the note, the search, its result
     expect(requests[2].messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'system', 'assistant', 'tool'])
   })
+
+  // Measured live on 2026-12-08 over 30 chats: asked this, the model called no tool in 25,
+  // and 17 of those replies named tents, sleeping bags or stoves. The store sells none of
+  // them. The customer named no product, so the check above does not step in.
+  describe('when the customer asks for a recommendation and names no product', () => {
+    it('is not sent when the model called no tool, and the model is told to search', async () => {
+      const { agent, requests } = setupWithSearch(
+        says('trail_buddy', 'You will want a solid tent, a warm sleeping bag, and a compact stove.'),
+        callsTool('search_products', { query: 'camping' }),
+        says('trail_buddy', 'Nothing on the shelf for camping just yet. What will you be doing out there?'),
+      )
+
+      const result = await agent.turn("I'm going camping this weekend, what would you recommend?")
+
+      expect(result.reply).toBe('Nothing on the shelf for camping just yet. What will you be doing out there?')
+      const told = requests[1].messages
+      expect(told[told.length - 1].content).toMatch(/^That reply was not sent\. Problem: .*recommendation.*search_products/i)
+      expect(requests).toHaveLength(3)
+    })
+  })
 })
 
 describe('a model call that fails', () => {
