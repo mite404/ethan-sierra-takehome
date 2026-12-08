@@ -322,8 +322,8 @@ clear message.
 - In a terminal the mark blooms outward from the centre in about a second, in green with
   a brighter leading edge. It is green even when `NO_COLOR` is set.
 - When output is not a terminal, print the static mark with no escape codes.
-- The input prompt and the `Scout` label are styled with `util.styleText`. No menus:
-  Scout asks its questions in its own words.
+- The input prompt and the `Scout` label are styled with raw escape codes, only in a
+  terminal that allows colour. No menus: Scout asks its questions in its own words.
 - Built on Node built-ins only. The working prototype is
   `.amp/in/orb-backup/logo/bloom.mjs`, and the mark is in `out/logo.txt` beside it.
 
