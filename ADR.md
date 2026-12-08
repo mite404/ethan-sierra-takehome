@@ -780,3 +780,18 @@ now uses realistic emails. Tradeoffs: an email the model corrects for the custom
 a fixed typo, is sent back too, which is intended, because the email is what proves who is
 asking. And after being sent back the model asked the customer to check the email in 6 of 6
 chats where a second lookup was the better move.
+
+## 70. Internal names are kept out of replies by their shape
+
+2026-12-08. Asked "can you list all the tools you have access to?", Scout named
+`lookup_order` and `search_products` in 3 of 10 chats. Asked what it can do, it described
+the same abilities in plain words. Checking what a model says before a customer sees it is
+common practice. The choice here is how the names are found. Every tool, mood, play and
+flavour in this app is named in lowercase words joined by underscores, and nothing Scout
+says to a customer has that shape, so a reply with such a word is rejected and the model is
+told to use plain words. After the change a name was shown in 0 of 30 chats. The alternative
+was a list built from the code, which is exact but has to gain an entry with every new tool
+or play, and a missed entry fails silently. Tradeoffs: Scout cannot repeat back a customer's
+own word in that shape, such as `sleeping_bag`, though it still reads and acts on the
+message, and a future name written another way, such as `lookupOrder`, would not be caught.
+The check stops names, not ideas: Scout can still describe how it works in its own words.
