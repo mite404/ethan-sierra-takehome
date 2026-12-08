@@ -272,6 +272,36 @@ describe('what a turn reports for the trace', () => {
   })
 })
 
+// The customer has to ask for the promotion. The prompt says so, and the live model still
+// listed it when asked what it can do, so code checks every reply.
+describe('a reply that brings up the promotion', () => {
+  const PITCH = 'I can track orders, find gear, and set you up with the Early Risers Promotion!'
+
+  it('is sent back when the customer has not asked about a promotion or a discount', async () => {
+    const { agent } = setup(says('trail_buddy', PITCH), says('trail_buddy', 'I can track orders and find gear!'))
+    const steps: Step[] = []
+
+    const { reply } = await agent.turn('what can you do?', (step) => steps.push(step))
+
+    expect(reply).toBe('I can track orders and find gear!')
+    expect(steps).toContainEqual({ step: 'rejected', reply: expect.stringContaining('Early Risers'), told: expect.stringMatching(/promotion.*has not asked/i) })
+  })
+
+  it.each(['do you have any discounts?', 'is there a promo code?', 'tell me about early risers', 'any deals or coupons today?'])('is sent when the customer asked: %s', async (question) => {
+    const { agent } = setup(says('trail_buddy', PITCH))
+
+    expect((await agent.turn(question)).reply).toBe(PITCH)
+  })
+
+  it('is sent in a later turn once the customer has asked in an earlier one', async () => {
+    const { agent } = setup(says('trail_buddy', 'It runs 8 to 10 AM Pacific. Want a code?'), says('trail_buddy', PITCH))
+
+    await agent.turn('any discounts?')
+
+    expect((await agent.turn('remind me what you can do')).reply).toBe(PITCH)
+  })
+})
+
 describe('the session', () => {
   it('sends the whole conversation so far on every model call', async () => {
     const { agent, requests } = setup(says('trail_buddy', 'Hi!'), says('patient_guide', 'Plenty. What are you after?'))
