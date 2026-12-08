@@ -305,6 +305,24 @@ describe('plays', () => {
     expect(search('backpack', 'specific').playNames).not.toContain('low_stock')
   })
 
+  // The customer asked about nothing in particular, and Scout is the one suggesting the Bars.
+  // Urgency on a suggestion reads as pushy, so the warning waits until they ask about the product.
+  it('does not flag low stock on a browsing search, and still flags it when the customer then asks for the product', () => {
+    const tool = createSearchProducts()
+    const browsing = search('', 'browsing', ['Food & Beverage'], tool)
+
+    expect(browsing.skus).toEqual([ENERGY_DRINK, PROTEIN_BARS])
+    expect(browsing.playNames).toEqual(['two_picks'])
+    expect(search(PROTEIN_BARS, 'specific', [], tool).playNames).toContain('low_stock')
+  })
+
+  // Seen live on 2026-12-08: the model called "do you have protein bars?" a browsing search in
+  // 18 of 20 chats, so its label cannot decide this. The search words can: they name the product.
+  it('flags low stock when the search names the product, whatever the model called the search', () => {
+    expect(search('protein bars', 'browsing').playNames).toContain('low_stock')
+    expect(search('snack', 'specific', ['Food & Beverage']).playNames).not.toContain('low_stock')
+  })
+
   // How many are left is the store's business. The customer needs to know whether they can
   // buy it, so the count is never sent to the model, which then cannot repeat it.
   it('never reports how many are left, for a match or for a pairing', () => {
