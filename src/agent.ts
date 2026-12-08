@@ -173,7 +173,7 @@ export function createAgent(options: {
         if (call) {
           const tool = options.tools.find((t) => t.name === call.function.name) // undefined when the model made the name up
           if (tool) report({ step: 'tool', name: tool.name, status: tool.status })
-          const result = turn.dispatch(call.function.name, call.function.arguments, rejectedMoods.includes('calm_direct')) // call → { facts, plays } JSON, or a correction
+          const result = turn.dispatch(call.function.name, call.function.arguments, rejectedMoods.includes('calm_direct'), customerSaid) // call → { facts, plays } JSON, or a correction
           report({ step: 'tool_result', name: call.function.name, args: call.function.arguments, result })
           toolResults.push(result)
           toolsCalled.push(call.function.name)

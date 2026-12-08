@@ -59,6 +59,15 @@ const ORDER_RULES: OrderRule[] = [
   },
 ]
 
+/**
+ * The play for a lookup made with an email the customer never typed. It is not a refusal:
+ * the model made the email up, so the customer keeps all their attempts.
+ */
+export const emailNotTyped = (email: string): Play => ({
+  play: 'copy_the_email',
+  hint: `The customer did not type ${email}, so nothing was looked up. Call lookup_order again with the email copied from their message, character for character.`,
+})
+
 /** The plays a refused order lookup can return. A refusal carries no facts. */
 export const REFUSAL_PLAYS = {
   recheck_details: {

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { CATALOG, ORDERS, type Order, type Product } from '../data'
-import { orderPlays, pairingsFor, REFUSAL_PLAYS } from '../plays'
+import { emailNotTyped, orderPlays, pairingsFor, REFUSAL_PLAYS } from '../plays'
 import { newSession, type Session } from '../session'
 import { defineTool } from '../tool'
 
@@ -14,6 +14,11 @@ const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/g // 'jane@example.com', loosely: the to
 const NOT_OFFERED_NOTE =
   'lookup_order is not offered yet, because the customer has not given both an email address and an order number. If they ask about an order, ask for the one that is missing, without calling a tool. If they ask about anything else, answer that as usual.'
 const normalizeEmail = (email: string) => email.trim().toLowerCase()
+
+// Did the customer type this email? An address that is only part of a longer one they typed,
+// such as one@example.com inside wrong.one@example.com, does not count.
+const typedBy = (customerSaid: string[], email: string) =>
+  new RegExp(`(?<![a-z0-9._+-])${email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`).test(customerSaid.join(' ').toLowerCase())
 
 // 'w001', 'W001', ' #w001 ' → '#W001'
 const normalizeOrderNumber = (orderNumber: string) => `#${orderNumber.trim().replace(/^#/, '').toUpperCase()}`
@@ -80,11 +85,14 @@ export function createLookupOrder(session: Session = newSession()) {
       const withoutEmails = typed.replace(EMAIL, ' ') // 'jane99@example.com #W002' → '  #W002'
       return withoutEmails !== typed && /\d/.test(withoutEmails) // an email was there, and a digit is left
     },
-    run: (args) => {
-      // Both session checks run before any order data is read.
+    run: (args, _calm, customerSaid) => {
+      // Every check here runs before any order data is read.
       if (refusals >= MAX_REFUSALS) return { facts: null, plays: [REFUSAL_PLAYS.too_many_attempts] }
 
+      // Only an email the customer typed can cost them an attempt. Live, the model turned
+      // wrong.one@example.com into wrong@example.com, and that refusal was counted.
       const email = normalizeEmail(args.email)
+      if (!typedBy(customerSaid, email)) return { facts: null, plays: [emailNotTyped(email)] }
       if (session.verifiedEmail !== null && email !== session.verifiedEmail) return refuse('different_customer')
 
       // Email and order number must match the same record.
