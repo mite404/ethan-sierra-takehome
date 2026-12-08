@@ -16,6 +16,12 @@ const CODE_SHAPED = /[A-Z0-9]+(?:-[A-Z0-9]+)*/g // 'RISER10-K7QM', 'SAVE20NOW', 
 const MIN_CODE_LENGTH = 6 // an order number such as W001 is shorter, so it is never taken for a code
 const TIME_RANGE = /^\d{1,2}(?:AM|PM)?-\d{1,2}(?:AM|PM)$/ // '8-10AM', '8AM-10AM': hours, never a code
 const SKU_SHAPED = /^SO[A-Z]{2}\d{3}$/ // 'SOBP001': an item number, real or not, never a code
+// 'lookup_order', 'calm_direct', 'pairs_well': every tool, mood, play and flavour is named in
+// lowercase words joined by underscores, and nothing Scout says to a customer is.
+// ponytail: by shape, not from a list, so a new tool or play is covered on the day it is added.
+// A customer's own word in that shape, such as 'sleeping_bag', cannot be repeated back.
+const INTERNAL_NAME = /\b[a-z]+(?:_[a-z]+)+\b/g
+const EMAIL = /\S+@\S+/g // 'john_doe@example.com' has the shape of a name and is not one
 const EMOJI = /\p{Extended_Pictographic}/u
 
 // "Zack's Bulk Up Protein Bars" → 'Bulk Up Protein Bars', the name a reply is searched for.
@@ -60,7 +66,7 @@ function productsTheCustomerKnows(toolOutputs: string[]): Set<string> {
   return new Set(names)
 }
 
-// Rules for every mood: no prices, and every link and discount code comes from a tool.
+// Rules for every mood: no prices, no internal names, and every link and discount code comes from a tool.
 function anyMoodProblems(text: string, toolResults: string[]): string[] {
   const fromATool = (value: string) => toolResults.some((result) => result.includes(value))
   const links = (text.match(LINK) ?? []).map((link) => link.replace(AFTER_LINK, ''))
@@ -69,8 +75,11 @@ function anyMoodProblems(text: string, toolResults: string[]): string[] {
     (token) => token.length >= MIN_CODE_LENGTH && /[A-Z]/.test(token) && /\d/.test(token) && !TIME_RANGE.test(token) && !SKU_SHAPED.test(token),
   )
 
+  const internal = [...new Set(text.replace(LINK, ' ').replace(EMAIL, ' ').match(INTERNAL_NAME))] // each name once
+
   return [
     ...(PRICE.test(text) ? ['it states a price, and the catalog has no prices'] : []),
+    ...(internal.length > 0 ? [`it shows ${internal.join(', ')}, which the customer should never see: that is a name used inside this app. Say what you can do in plain words, such as "look up an order" or "search our catalog"`] : []),
     ...links.filter((link) => !fromATool(link)).map((link) => `it contains a link no tool returned: ${link}`),
     ...codes.filter((code) => !fromATool(code)).map((code) => `it contains ${code}, which reads as a discount code and did not come from issue_early_risers_code. Do not invent a code or repeat one the customer typed; call it "that code" or "that item number". Only show a code that issue_early_risers_code returned`),
   ]
