@@ -2,6 +2,7 @@ import { createInterface } from 'node:readline'
 import { styleText } from 'node:util'
 import { createAgent } from './agent'
 import { runChat } from './chat'
+import { showLogo } from './logo'
 import { createOpenAIModel } from './openai'
 import { SYSTEM_PROMPT } from './prompts'
 import { newSession } from './session'
@@ -64,6 +65,8 @@ async function main() {
     }),
     tools: [createLookupOrder(session), createSearchProducts(), createEarlyRisers(() => new Date(), session)],
   })
+
+  await showLogo({ animate: process.stdout.isTTY, write: (text) => process.stdout.write(text) })
 
   const keyboard = createInterface({ input: process.stdin, output: process.stdout })
   const typedLines = keyboard[Symbol.asyncIterator]() // one typed line at a time, done on Ctrl+D
