@@ -106,6 +106,28 @@ describe('the chat', () => {
   })
 })
 
+describe('a message that is too long', () => {
+  const TOO_LONG = 'Scout: That one is too long for me to read. Could you send it again in 2,000 characters or fewer?'
+
+  it('is refused in one plain line without a model call, and the chat carries on', async () => {
+    const { chat, screen, requests } = setup(['a'.repeat(2001), 'hello'], ['Howdy!'])
+
+    await chat
+
+    expect(screen).toEqual([GREETING, TOO_LONG, '', 'Scout: Howdy!', '', GOODBYE])
+    expect(requests).toHaveLength(1) // only 'hello' reached the model
+  })
+
+  it('is still sent at exactly 2,000 characters', async () => {
+    const { chat, screen, requests } = setup(['a'.repeat(2000)], ['Got it.'])
+
+    await chat
+
+    expect(screen).toEqual([GREETING, 'Scout: Got it.', '', GOODBYE])
+    expect(requests).toHaveLength(1)
+  })
+})
+
 describe('leaving the chat', () => {
   it.each(['quit', 'Quit', '  quit  '])('says goodbye and stops when the customer types %j, without asking the model', async (word) => {
     const { chat, screen, requests } = setup([word, 'are you still there?'])
