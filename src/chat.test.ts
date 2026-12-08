@@ -44,7 +44,8 @@ const lookup = defineTool({
 // Starts a chat where the customer types `typed`, one line per prompt, then presses Ctrl+D.
 // The model answers with `replies` in order. An Error in the list is a call that failed,
 // and CALLS_LOOKUP is the model asking for the order lookup. `trace` stands in for --trace.
-function setup(typed: string[], replies: (string | Error | typeof CALLS_LOOKUP)[] = [], closesOnCall = 0, trace = false) {
+// `typedAt` is the clock: the time in milliseconds at which each line is typed, all 0 when left out.
+function setup(typed: string[], replies: (string | Error | typeof CALLS_LOOKUP)[] = [], closesOnCall = 0, trace = false, typedAt: number[] = []) {
   const screen: string[] = [] // every line printed
   const log: string[] = [] // every line written for whoever runs the app, not for the customer
   const timeline: string[] = [] // printed lines and status changes together, in the order they happened
@@ -64,6 +65,7 @@ function setup(typed: string[], replies: (string | Error | typeof CALLS_LOOKUP)[
     agent: createAgent({ model, tools: [lookup], systemPrompt: 'You are Scout.' }),
     session,
     trace,
+    now: () => typedAt[prompts.length - 1] ?? 0, // the time the latest line was typed
     print: (line) => {
       screen.push(line)
       timeline.push(`print: ${line}`)
@@ -125,6 +127,32 @@ describe('a message that is too long', () => {
 
     expect(screen).toEqual([GREETING, 'Scout: Got it.', '', GOODBYE])
     expect(requests).toHaveLength(1)
+  })
+})
+
+describe('messages sent too fast', () => {
+  const SLOW_DOWN = "Scout: Whoa, you're outpacing me on this trail! Give me a moment to catch my breath, then send that again."
+  const TEN = Array.from({ length: 10 }, (_, i) => `message ${i + 1}`)
+  const TEN_REPLIES = TEN.map((_, i) => `reply ${i + 1}`)
+
+  it('answers ten in a row, and asks for a moment on the eleventh without a model call', async () => {
+    const { chat, screen, requests } = setup([...TEN, 'one more'], TEN_REPLIES)
+
+    await chat
+
+    expect(screen.slice(-5)).toEqual(['Scout: reply 10', '', SLOW_DOWN, '', GOODBYE])
+    expect(requests).toHaveLength(10)
+  })
+
+  it('answers again once 30 seconds have passed since the first of the ten, and not a moment sooner', async () => {
+    const typedAt = [...TEN.map(() => 0), 29_999, 30_000]
+    const { chat, screen, requests } = setup([...TEN, 'too soon', 'now?'], [...TEN_REPLIES, 'Back with you.'], 0, false, typedAt)
+
+    await chat
+
+    expect(screen.slice(-5)).toEqual([SLOW_DOWN, '', 'Scout: Back with you.', '', GOODBYE])
+    expect(screen.filter((line) => line === SLOW_DOWN)).toHaveLength(1)
+    expect(requests).toHaveLength(11)
   })
 })
 
