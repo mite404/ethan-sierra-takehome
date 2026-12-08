@@ -685,3 +685,20 @@ got no code. The CLI handed the tool its own clock, so the tool's default clock,
 that reads `SCOUT_NOW`, was never used. The unit test passed because it builds the tool
 without the CLI. The CLI now passes no clock. This is the kind of fault only a check of the
 assembled app finds.
+
+## 64. Simulated customers explore the paths nobody scripted
+
+2026-12-08. The scripted simulations only walk the conversations someone thought to write.
+`npm run sim -- explore` lets a second model play a customer, from a persona such as an
+angry customer or a bargain hunter, and write each line after reading Scout's reply. Code
+checks six rules on every turn: no apology response, no price, no stock count, no link or
+code a tool did not return, no promotion before it is asked for, and no exclamation mark in
+the calm mood. It first runs a made-up chat that breaks all six, so a rule that cannot fire
+is caught. It always exits 0, because a customer played by a model differs every run, and a
+break it finds becomes a scripted conversation or a unit test. The first run of 21 chats and
+84 turns broke no rule. Reading the transcripts found what the rules do not look for: asked
+for a tent or a stove, which the store does not sell, Scout asked about fuel types and said
+"when they're back in stock" for six turns. That is not fixed yet. The alternative was to
+drive the real CLI, which adds process handling and hides the tool results the rules read.
+Tradeoff: the rules are text patterns, so tone and wrong claims need a person to read the
+transcripts or a model to grade them.
