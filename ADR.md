@@ -702,3 +702,35 @@ for a tent or a stove, which the store does not sell, Scout asked about fuel typ
 drive the real CLI, which adds process handling and hides the tool results the rules read.
 Tradeoff: the rules are text patterns, so tone and wrong claims need a person to read the
 transcripts or a model to grade them.
+
+## 65. The CLI is driven the way a careless or hostile user would
+
+2026-12-08. A reviewer may pipe input in, paste a block of text, press Ctrl+C mid-answer, or
+cut the output short with `| head`. The e2e now tries these: unreadable input, empty lines,
+SIGINT and SIGTERM during a model request, a clock setting that is not a date, and output
+that stops being read. Ctrl+C and typing ahead need a real terminal, so they were checked by
+hand in a pseudo-terminal. Three faults were found and fixed. Output closed early crashed
+with an EPIPE stack trace, and the app now ends quietly. Keys typed while Scout was thinking
+were drawn over the status line and left fragments, so they are no longer drawn, and the
+line is written out as `You:` when its turn comes. Ctrl+C while Scout was thinking waited
+for the model, and it now says goodbye at once. Piped lines are also written out after their
+prompt, because a script has no keyboard to echo them and a saved transcript ran each reply
+into the prompt before it. The alternative for typing ahead was to pause the keyboard while
+Scout thinks, but a paused keyboard in a terminal cannot see Ctrl+C. Tradeoff: leaving by
+Ctrl+C mid-answer skips the trace line of issued codes.
+
+## 66. The whole chat is resent every turn, with no compaction
+
+2026-12-08. Scout sends the full history on every model call, so each turn costs more than
+the last and a long enough chat would pass the model's limit. Three answers exist: keep only
+the last few turns, have a model rewrite old turns as a summary (compaction), or shorten old
+tool results. None is built. The model takes about a million tokens, a search result is
+about 500, and a support chat is a dozen turns, so the limit is hundreds of turns away.
+Compaction also costs an extra model call and can drop or bend a fact, and here a bent fact
+could be an order status. What must not be forgotten is already outside the history: the
+verified email, the issued codes and the lookup refusals live in the session and the tools.
+Tradeoff: a very long chat gets slower and dearer until it fails, and the failure would show
+as the retry offer. The first step, when real chats run long, is to shorten old tool
+results, because they are the bulk of the size. The reply checks read past tool results to
+allow a link or a code to be repeated, so whatever the model stops seeing has to stay in
+that list.
