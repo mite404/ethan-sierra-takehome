@@ -137,6 +137,9 @@ export function createAgent(options: {
       // The rejected reply and the note saying why. Sent with the next model call only, and
       // never added to history, so later turns do not see it.
       let correction: Message[] = []
+      // Where in history the correction happened. A tool call made after it is sent after it,
+      // so a note that asks for a search is followed by that search, not left as the last word.
+      let correctedAt = 0
 
       for (let modelCalls = 0; modelCalls < MAX_MODEL_CALLS && badReplies < MAX_BAD_REPLIES; modelCalls++) {
         // A tool that is not ready, such as an order lookup before the customer has given
@@ -151,7 +154,7 @@ export function createAgent(options: {
           .filter((tool) => !ready.includes(tool) && tool.notOfferedNote)
           .map((tool) => ({ role: 'system', content: tool.notOfferedNote }))
         report({ step: 'model' })
-        const response = await options.model(requestFor([system, ...history, ...heldBack, ...correction], offered)).catch((error: unknown) => {
+        const response = await options.model(requestFor([system, ...history.slice(0, correctedAt), ...correction, ...history.slice(correctedAt), ...heldBack], offered)).catch((error: unknown) => {
           // Nothing but the customer's message was added this turn, so the turn is forgotten.
           // Once a tool has run the turn stays, because the tool remembers what it did (ADR 44).
           if (history.at(-1)?.role === 'user') history.pop()
@@ -182,6 +185,7 @@ export function createAgent(options: {
         const rejected = choice.message.content ?? choice.message.refusal ?? ''
         const told = rejectedNote(judged.problems.join(', and '), judged.sameMood)
         report({ step: 'rejected', reply: rejected, told })
+        correctedAt = history.length
         correction = [
           { role: 'assistant', content: rejected },
           { role: 'system', content: told },
