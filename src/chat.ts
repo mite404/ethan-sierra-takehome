@@ -11,6 +11,10 @@ const THINKING = 'thinking...' // the status during a model call. A tool call sh
 const RETRY_OFFER = 'Scout: Sorry, I lost my connection for a moment. Would you like me to retry? (y/n)'
 // A longer line is refused before any model call: a 200,000-character line took 53 seconds to answer.
 const MAX_MESSAGE_LENGTH = 2000
+// At most this many messages reach the model in any stretch of this long. More are asked to wait.
+const MAX_MESSAGES = 10
+const WINDOW_MS = 30_000
+const SLOW_DOWN = "Scout: Whoa, you're outpacing me on this trail! Give me a moment to catch my breath, then send that again."
 const TOO_LONG = 'Scout: That one is too long for me to read. Could you send it again in 2,000 characters or fewer?'
 
 // A rejected API key fails the same way on every message, so the chat cannot carry on.
@@ -26,6 +30,13 @@ function messageToSend(line: string, offered: string | null): string | null {
   return answer === 'y' || answer === 'yes' ? offered : line
 }
 
+// (message, when each message of the last 30 seconds was sent) → the fixed line that refuses
+// it, or null when it may go to Scout
+function refusalFor(message: string, recent: number[]): string | null {
+  if (message.length > MAX_MESSAGE_LENGTH) return TOO_LONG
+  return recent.length >= MAX_MESSAGES ? SLOW_DOWN : null
+}
+
 /**
  * Runs one chat from the greeting to the goodbye: asks for a line, hands it to Scout, prints
  * the reply, and repeats. It ends when the customer types `quit` or closes the input, or
@@ -33,6 +44,7 @@ function messageToSend(line: string, offered: string | null): string | null {
  * When a model call fails, the customer is offered a retry: `y` sends the same message
  * again, `n` drops it, and anything else is taken as a new message.
  * A message over 2,000 characters is refused in one fixed line and never reaches Scout.
+ * So is an eleventh message inside 30 seconds, which is asked to wait.
  * @param options.session The chat's shared state. Only `closed` is read.
  * @param options.ask Shows the prompt and waits for one typed line. Resolves to null once
  * the input is closed, such as by Ctrl+D.
@@ -42,6 +54,8 @@ function messageToSend(line: string, offered: string | null): string | null {
  * before anything is printed.
  * @param options.log Writes one line for whoever runs the app: the cause of a failed call,
  * and every trace line.
+ * @param options.now The clock for counting messages, in milliseconds. The real clock unless
+ * a test passes its own.
  * @param options.trace Also logs what happened inside each turn: every tool call with its
  * result, every rejected reply with what the model was told, and the mood of the reply.
  * When the chat ends it logs every promo code the session issued.
@@ -54,8 +68,10 @@ export async function runChat(options: {
   print: (line: string) => void
   showStatus: (text: string | null) => void
   log: (line: string) => void
+  now?: () => number
   trace?: boolean
 }): Promise<void> {
+  const { now = Date.now } = options
   // One trace line. The status line is erased first, so the two never share a line.
   const trace = (line: string) => {
     if (!options.trace) return
@@ -90,6 +106,7 @@ export async function runChat(options: {
   }
 
   let offered: string | null = null // the message a retry was just offered for
+  let sentAt: number[] = [] // when each message of the last 30 seconds went to Scout
   for (;;) {
     const typed = await options.ask(PROMPT) // one line, or null on Ctrl+D
     const message = typed?.trim() // '  quit  ' → 'quit'
@@ -99,11 +116,15 @@ export async function runChat(options: {
     const toSend: string | null = messageToSend(message, offered)
     offered = null
     if (toSend === null) continue
-    if (toSend.length > MAX_MESSAGE_LENGTH) {
-      options.print(TOO_LONG)
+    const time = now()
+    sentAt = sentAt.filter((sent) => time - sent < WINDOW_MS) // drop what has left the window
+    const refusal = refusalFor(toSend, sentAt)
+    if (refusal !== null) {
+      options.print(refusal)
       options.print('')
       continue
     }
+    sentAt.push(time)
     if (!(await answered(toSend))) offered = toSend
     if (options.session.closed) break
   }
