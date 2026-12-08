@@ -863,3 +863,23 @@ there for pasted or scripted input. The limit is per chat and in memory, so rest
 app clears it, and a real limit across chats belongs on the server. A refused line leaves an
 open retry offer as it was, so a `y` that is asked to wait still retries the same message
 when typed again.
+
+## 76. The customer has to ask for Early Risers by name
+
+2026-12-08. The brief issues a code "if a customer explicitly requests an Early Risers
+promotion". Entries 8 and 54 read that loosely: any question about discounts, promo codes,
+deals or coupons unlocked the promotion, and the prompt told Scout to describe it. Asked "do
+you have any discounts?" inside the window, Scout issued a code in 8 of 10 chats, and an e2e
+chat required it. The rule is now that the customer names the promotion: a message that
+holds both "early" and "riser", in either order and however spaced or capitalised. Until
+then the model is not handed `issue_early_risers_code` at all, the same way the order lookup
+is held back, so no prompt wording and no persuasion can issue a code. The reply check uses
+the same rule, and asked about discounts in general Scout says it cannot share promotions.
+After the change "any discounts?" issued a code in 0 of 10 chats and named the promotion in
+0 of 10, and asking by name issued in 10 of 10. "Is the risers early thing on?" used to
+issue a code and then end in the apology line in 8 of 10, because the reply check wanted the
+words in order, and now answers in 10 of 10. Tradeoffs: a customer who does not know the
+name is not told a promotion exists, which is what the brief asks for and costs sales. A
+misspelling such as "erly rizers" is not recognised, and "I'm an early riser" counts as
+asking. Scout says it cannot share promotions and never that there are none, which would be
+false.

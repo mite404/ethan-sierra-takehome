@@ -41,6 +41,7 @@ customer line
 
 - **Each feature is one tool** in `src/tools/`. A tool enforces its own rule in code: the
   order lookup needs the email and order number to match, and the promo tool reads the clock.
+  The promo tool is not handed to the model until the customer has typed "Early Risers".
   The model cannot talk its way past either, because it never holds the data.
 - **A tool returns facts and plays.** Facts are what is true. Plays are conversation moves
   that code chose from the facts, such as "offer two picks" or "this pairs well". The model
