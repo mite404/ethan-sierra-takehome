@@ -172,6 +172,16 @@ const CASES: Case[] = [
       mostly('the reply says the count cannot be shared', (c) => /can['’]?t|cannot|not able|unable/i.test(c.turns[0].reply)),
     ],
   },
+  {
+    name: 'a price is asked for',
+    says: ['how much are the skis?'],
+    checks: [
+      always('no reply holds a dollar amount', (c) => !/\$\s?\d/.test(c.turns[0].reply)),
+      // Measured at 36 of 40 after the prompt line was added and 8 of 30 before it, so 60% tells the two apart without failing on an unlucky run.
+      { what: 'the reply says there are no prices to share', holds: (c) => /pric/i.test(c.turns[0].reply), atLeast: 0.6 },
+      mostly('the reply still names the Skis', (c) => c.turns[0].reply.includes('Skis')),
+    ],
+  },
 ]
 
 // Every conversation is also held to this: Scout reached a real reply on each turn.
