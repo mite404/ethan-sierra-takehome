@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineTool, newTurn, toOpenAITool } from './tool'
 
 // Stand-in tools, so this spec tests the contract and not any real feature.
-// The two error messages are copied from docs/SYSTEM_PROMPT.md section 3.
+// The two error messages are written out here, and not imported, so a change to one fails a test.
 
 function makeTools() {
   const lookupRun = jest.fn(() => ({ facts: { status: 'delivered' }, plays: [{ play: 'share_tracking', hint: 'Give the link.' }] }))

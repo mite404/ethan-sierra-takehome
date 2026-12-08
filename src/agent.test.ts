@@ -7,8 +7,7 @@ import { createSearchProducts } from './tools/searchProducts'
 
 // The loop is tested offline with a fake model: a function that hands back scripted
 // responses and keeps every request it was sent. Response shapes are the ones seen in the
-// live probe (docs/PRD.md section 5). The apology response is copied from docs/SYSTEM_PROMPT.md
-// section 4.
+// live probe. The apology response is written out here, and not imported, so a change to it fails a test.
 
 type Model = Parameters<typeof createAgent>[0]['model']
 type ModelRequest = Parameters<Model>[0]
@@ -374,7 +373,6 @@ describe('a reply that cannot be used', () => {
     ['a feeling that does not exist', says('trail_buddy', 'Hi!', 'furious'), /feeling/],
   ]
 
-  // The wording is in docs/SYSTEM_PROMPT.md section 3.
   it.each(broken)('%s: tells the model what was wrong when it asks again', async (_name, bad, reason) => {
     const { agent, requests } = setup(bad, says('trail_buddy', 'Delivered! 🏔️'))
 
