@@ -122,22 +122,26 @@ export function createSearchProducts() {
         .enum(['browsing', 'specific'])
         .describe('"browsing" when the customer is unsure or exploring; "specific" when they named a product or a clear need.'),
     }),
-    run: ({ query, product, tags, intent }) => {
+    run: ({ query, product, tags, intent }, calm) => {
       // The model sometimes writes a tag such as "Food & Beverage" as the product. A tag is a shelf,
       // not a thing to buy, so it is read as a tag and no product is checked against the catalog.
       const tagAsProduct = CATALOG_TAGS.find((tag) => tag.toLowerCase() === product.trim().toLowerCase())
       const tagsMayAnswer = intent === 'browsing' && product.trim() === '' // exploring, with nothing named to deny
       const matches = tagAsProduct ? rankProducts(query, '', [...tags, tagAsProduct], tagsMayAnswer) : rankProducts(query, product, tags, tagsMayAnswer)
 
+      // Nothing is sold to a customer the model has called frustrated this turn: no pairing
+      // and no low-stock nudge. The matches still answer their question.
+      const sellable = matches.filter(() => !calm)
+
       // A pairing is held only when it may be offered: a specific search, once per session.
-      const top = matches[0]
+      const top = sellable.at(0)
       const pairing = (intent === 'specific' && !pairingOffered && top && pairingsFor([top], 1)[0]) || null
       if (pairing) pairingOffered = true
 
       // Only for a product the customer asked for. When Scout is the one suggesting it,
       // urgency reads as pushy. The model's intent label is not used: live, it called
       // "do you have protein bars?" browsing in 18 of 20 chats.
-      const newLowStock = matches.filter((p) => availabilityOf(p.Inventory) === 'selling_fast' && !lowStockFlagged.has(p.SKU) && asksFor(p, `${query} ${product}`))
+      const newLowStock = sellable.filter((p) => availabilityOf(p.Inventory) === 'selling_fast' && !lowStockFlagged.has(p.SKU) && asksFor(p, `${query} ${product}`))
       newLowStock.forEach((p) => lowStockFlagged.add(p.SKU))
 
       return {

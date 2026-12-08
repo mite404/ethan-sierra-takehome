@@ -19,7 +19,7 @@ type Tool = {
   argNames: string[]
   offeredWhen: (customerSaid: string[]) => boolean // may the model be offered this tool yet?
   notOfferedNote: string // sent to the model while the tool is held back, so it knows why
-  call: (rawArgs: unknown) => Outcome
+  call: (rawArgs: unknown, calm: boolean) => Outcome
 }
 
 const STRIKES_BEFORE_REMOVAL = 2
@@ -51,6 +51,8 @@ const unknownArgsIn = (issues: z.core.$ZodIssue[]): string[] => issues.flatMap((
 /**
  * Defines one tool. `run` receives arguments already parsed by `schema`, so its
  * business rules never see a value the schema rejects.
+ * @param def.run Its second argument, `calm`, is true once a reply this turn used the calm_direct
+ * mood. A tool that sells, such as the search with its pairing, leaves the selling out then.
  * @param def.status Short phrase the customer sees while the tool runs, such as "checking your order...".
  * @param def.schema A strict zod object; it is also the source of the JSON Schema sent to OpenAI.
  * @param def.offeredWhen Given everything the customer has typed this session, says whether
@@ -63,7 +65,7 @@ export function defineTool<S extends z.ZodObject>(def: {
   description: string
   status: string
   schema: S
-  run: (args: z.infer<S>) => ToolResult
+  run: (args: z.infer<S>, calm: boolean) => ToolResult
   offeredWhen?: (customerSaid: string[]) => boolean
   notOfferedNote?: string
 }): Tool {
@@ -75,9 +77,9 @@ export function defineTool<S extends z.ZodObject>(def: {
     argNames: Object.keys(def.schema.shape),
     offeredWhen: def.offeredWhen ?? (() => true),
     notOfferedNote: def.notOfferedNote ?? '',
-    call: (rawArgs) => {
+    call: (rawArgs, calm) => {
       const parsed = def.schema.safeParse(rawArgs) // unknown → typed args, or issues
-      return parsed.success ? { ok: true, result: def.run(parsed.data) } : { ok: false, issues: parsed.error.issues }
+      return parsed.success ? { ok: true, result: def.run(parsed.data, calm) } : { ok: false, issues: parsed.error.issues }
     },
   }
 }
@@ -111,8 +113,9 @@ export function newTurn(tools: Tool[]) {
      * Only the last one is a strike. A tool whose own code throws does not crash the turn
      * either: the model is told why, and the tool is removed for the rest of the turn.
      * @param argsJson The call's arguments exactly as OpenAI sent them, a JSON string.
+     * @param calm Whether a reply this turn used the calm_direct mood. Handed to the tool.
      */
-    dispatch(name: string, argsJson: string): string {
+    dispatch(name: string, argsJson: string, calm = false): string {
       const tool = tools.find((t) => t.name === name)
       if (!tool) return noSuchToolMessage(name, available())
       if (isRemoved(name)) return unavailableMessage(name)
@@ -126,7 +129,7 @@ export function newTurn(tools: Tool[]) {
 
       let outcome: Outcome
       try {
-        outcome = tool.call(rawArgs) // unknown → Outcome
+        outcome = tool.call(rawArgs, calm) // unknown → Outcome
       } catch (error) {
         // The tool's own code failed, such as a service being down. One failure removes it
         // for the turn, so a broken service is not called again.

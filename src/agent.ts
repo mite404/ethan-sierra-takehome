@@ -74,16 +74,16 @@ function readReply(choice: Choice): { reply: Reply } | { problem: string } {
 // breaks a rule in src/checks.ts, or it answers about a product nothing looked up this turn,
 // or it answers a recommendation request without a search this turn,
 // or it brings up the promotion before the customer has asked.
-// `sameMood` says whether the rewrite must keep its mood.
+// `sameMood` says whether the rewrite must keep its mood, and `mood` is the one it used, when it could be read.
 function judgeReply(
   choice: Choice,
   toolResults: string[],
   asked: string,
   toolsCalled: string[],
   customerSaid: string[],
-): { reply: Reply } | { problems: string[]; sameMood: boolean } {
+): { reply: Reply } | { problems: string[]; sameMood: boolean; mood: Reply['mood'] | null } {
   const read = readReply(choice) // Choice → reply, or the problem with it
-  if ('problem' in read) return { problems: [read.problem], sameMood: false }
+  if ('problem' in read) return { problems: [read.problem], sameMood: false, mood: null }
   // reply → the rules it breaks, then the products it should have searched for
   const problems = [
     ...checkReply(read.reply, toolResults),
@@ -91,7 +91,7 @@ function judgeReply(
     ...recommendationNotSearched(asked, toolsCalled),
     ...promotionNotAskedFor(read.reply.reply, customerSaid),
   ]
-  return problems.length === 0 ? read : { problems, sameMood: true }
+  return problems.length === 0 ? read : { problems, sameMood: true, mood: read.reply.mood }
 }
 
 // The conversation and the tools still offered → one request. OpenAI rejects an empty tool
@@ -142,6 +142,10 @@ export function createAgent(options: {
       // Where in history the correction happened. A tool call made after it is sent after it,
       // so a note that asks for a search is followed by that search, not left as the last word.
       let correctedAt = 0
+      // The moods of this turn's rejected replies. Once one was calm_direct, a tool called after it leaves
+      // its selling out, or the rewrite is offered a pairing the calm mood then rejects.
+      // ponytail: a search that runs before any reply cannot know the mood. The rewrite covers that.
+      const rejectedMoods: (Reply['mood'] | null)[] = []
 
       for (let modelCalls = 0; modelCalls < MAX_MODEL_CALLS && badReplies < MAX_BAD_REPLIES; modelCalls++) {
         // A tool that is not ready, such as an order lookup before the customer has given
@@ -169,7 +173,7 @@ export function createAgent(options: {
         if (call) {
           const tool = options.tools.find((t) => t.name === call.function.name) // undefined when the model made the name up
           if (tool) report({ step: 'tool', name: tool.name, status: tool.status })
-          const result = turn.dispatch(call.function.name, call.function.arguments) // call → { facts, plays } JSON, or a correction
+          const result = turn.dispatch(call.function.name, call.function.arguments, rejectedMoods.includes('calm_direct')) // call → { facts, plays } JSON, or a correction
           report({ step: 'tool_result', name: call.function.name, args: call.function.arguments, result })
           toolResults.push(result)
           toolsCalled.push(call.function.name)
@@ -183,6 +187,7 @@ export function createAgent(options: {
           const { mood, reply } = judged.reply // `feeling` only steers the mood, so it stays here
           return { mood, reply }
         }
+        rejectedMoods.push(judged.mood)
         badReplies += 1 // the next pass asks the model once more, and says why
         const rejected = choice.message.content ?? choice.message.refusal ?? ''
         const told = rejectedNote(judged.problems.join(', and '), judged.sameMood)
