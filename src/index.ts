@@ -69,7 +69,7 @@ async function main() {
         console.error(`[trace] retry: ${cause}`)
       },
     }),
-    tools: [createLookupOrder(session), createSearchProducts(), createEarlyRisers(() => new Date(), session)],
+    tools: [createLookupOrder(session), createSearchProducts(), createEarlyRisers(undefined, session)],
   })
 
   await showLogo({ animate: process.stdout.isTTY, write: (text) => process.stdout.write(text) })
