@@ -93,7 +93,7 @@ describe('the chat', () => {
 
     await chat
 
-    expect(screen).toEqual([GREETING, 'Scout: We do!', 'Scout: Any time.', GOODBYE])
+    expect(screen).toEqual([GREETING, 'Scout: We do!', '', 'Scout: Any time.', '', GOODBYE])
     expect(prompts).toEqual([PROMPT, PROMPT, PROMPT]) // two lines typed, then Ctrl+D
   })
 
@@ -136,7 +136,7 @@ describe('a model call that still fails after its retries', () => {
 
     await chat
 
-    expect(screen).toEqual([GREETING, RETRY_OFFER, GOODBYE])
+    expect(screen).toEqual([GREETING, RETRY_OFFER, '', GOODBYE])
     expect(log).toEqual(['OpenAI 429: Rate limit reached.'])
   })
 
@@ -145,7 +145,7 @@ describe('a model call that still fails after its retries', () => {
 
     await chat
 
-    expect(screen).toEqual([GREETING, RETRY_OFFER, 'Scout: We do!', GOODBYE])
+    expect(screen).toEqual([GREETING, RETRY_OFFER, '', 'Scout: We do!', '', GOODBYE])
     expect(asked(requests[1])).toEqual(['do you ship to Canada?']) // once, and the "y" is not a message
   })
 
@@ -154,7 +154,7 @@ describe('a model call that still fails after its retries', () => {
 
     await chat
 
-    expect(screen).toEqual([GREETING, RETRY_OFFER, 'Scout: Dawn to dusk.', GOODBYE])
+    expect(screen).toEqual([GREETING, RETRY_OFFER, '', 'Scout: Dawn to dusk.', '', GOODBYE])
     expect(asked(requests[1])).toEqual(['what are your hours?'])
   })
 
@@ -163,7 +163,7 @@ describe('a model call that still fails after its retries', () => {
 
     await chat
 
-    expect(screen).toEqual([GREETING, RETRY_OFFER, 'Scout: Dawn to dusk.', GOODBYE])
+    expect(screen).toEqual([GREETING, RETRY_OFFER, '', 'Scout: Dawn to dusk.', '', GOODBYE])
     expect(asked(requests[1])).toEqual(['what are your hours?'])
   })
 
@@ -172,7 +172,7 @@ describe('a model call that still fails after its retries', () => {
 
     await chat
 
-    expect(screen).toEqual([GREETING, RETRY_OFFER, RETRY_OFFER, 'Scout: We do!', GOODBYE])
+    expect(screen).toEqual([GREETING, RETRY_OFFER, '', RETRY_OFFER, '', 'Scout: We do!', '', GOODBYE])
     expect(log).toHaveLength(2)
   })
 
@@ -195,6 +195,17 @@ describe('a model call that still fails after its retries', () => {
   })
 })
 
+// Each thing Scout says is followed by a blank line, so the two sides of the chat stand apart.
+describe('the space between blocks', () => {
+  it('prints a blank line after each reply, and none after the greeting or the goodbye', async () => {
+    const { chat, screen } = setup(['do you ship to Canada?', 'thanks'], ['We do!', 'Any time.'])
+
+    await chat
+
+    expect(screen).toEqual([GREETING, 'Scout: We do!', '', 'Scout: Any time.', '', GOODBYE])
+  })
+})
+
 // After three order lookups that matched nothing, lookup_order closes the chat (ADR 25).
 describe('a chat that a tool has closed', () => {
   it("prints Scout's reply, which says why, then stops without asking for another line", async () => {
@@ -202,7 +213,7 @@ describe('a chat that a tool has closed', () => {
 
     await chat
 
-    expect(screen).toEqual([GREETING, 'Scout: That was the third try, so I am closing this chat.'])
+    expect(screen).toEqual([GREETING, 'Scout: That was the third try, so I am closing this chat.', ''])
     expect(prompts).toHaveLength(1)
   })
 })
@@ -222,6 +233,7 @@ describe('the status line', () => {
       'status: thinking...',
       'status erased',
       'print: Scout: Delivered!',
+      'print: ',
       `print: ${GOODBYE}`,
     ])
   })
@@ -231,7 +243,7 @@ describe('the status line', () => {
 
     await chat
 
-    expect(timeline).toEqual([`print: ${GREETING}`, 'status: thinking...', 'status erased', `print: ${RETRY_OFFER}`, `print: ${GOODBYE}`])
+    expect(timeline).toEqual([`print: ${GREETING}`, 'status: thinking...', 'status erased', `print: ${RETRY_OFFER}`, 'print: ', `print: ${GOODBYE}`])
   })
 })
 
@@ -244,7 +256,7 @@ describe('the trace', () => {
     await chat
 
     expect(log).toEqual(['[trace] lookup_order({}) -> {"facts":{"status":"delivered"},"plays":[]}', '[trace] mood: trail_buddy', '[trace] issued codes: []'])
-    expect(screen).toEqual([GREETING, 'Scout: Delivered!', GOODBYE])
+    expect(screen).toEqual([GREETING, 'Scout: Delivered!', '', GOODBYE])
   })
 
   it('writes a rejected reply with what the model was told', async () => {
