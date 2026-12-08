@@ -31,6 +31,7 @@ that are missing from the catalog), `trackingUrl` or `null`,
 
 | Play | Fires when | Hint | Sell |
 | --- | --- | --- | --- |
+| `list_items` | always | Start with one line that gives the order status. Then put each name in `items` on its own line starting with "- ". Then say the rest. Leave a blank line between those three parts. | |
 | `share_tracking` | `trackingUrl` is not null | Give the tracking link on its own line. | |
 | `build_anticipation` | status is `in-transit` | It is on the trail to them. Sound like you are looking forward to it arriving. | |
 | `set_expectation` | status is `fulfilled` | Say it is packed and ready, and that a tracking link appears once it ships. Give no date. | |
@@ -136,16 +137,16 @@ This table is the test for the order rules.
 
 | Order | Status | SKUs missing from catalog | Expected plays | Pairings |
 | --- | --- | --- | --- | --- |
-| #W001 | delivered | | share_tracking, offer_pairing | Protein Bars, Skis |
-| #W002 | in-transit | | share_tracking, build_anticipation | none: not delivered yet |
-| #W003 | fulfilled | | set_expectation | none: not shipped |
-| #W004 | error | SOCH010 | own_the_problem, flag_unknown_item | none: order failed |
-| #W005 | delivered | SOBN008 | share_tracking, flag_unknown_item | none: no known items |
-| #W006 | in-transit | SOGK009 | share_tracking, build_anticipation, flag_unknown_item | none: not delivered yet |
-| #W007 | fulfilled | | set_expectation | none: not shipped |
-| #W008 | error | | own_the_problem | none: order failed |
-| #W009 | delivered | SOGK009 | share_tracking, flag_unknown_item, offer_pairing | Jetpack, Backpack |
-| #W010 | in-transit | | share_tracking, build_anticipation | none: not delivered yet |
+| #W001 | delivered | | list_items, share_tracking, offer_pairing | Protein Bars, Skis |
+| #W002 | in-transit | | list_items, share_tracking, build_anticipation | none: not delivered yet |
+| #W003 | fulfilled | | list_items, set_expectation | none: not shipped |
+| #W004 | error | SOCH010 | list_items, own_the_problem, flag_unknown_item | none: order failed |
+| #W005 | delivered | SOBN008 | list_items, share_tracking, flag_unknown_item | none: no known items |
+| #W006 | in-transit | SOGK009 | list_items, share_tracking, build_anticipation, flag_unknown_item | none: not delivered yet |
+| #W007 | fulfilled | | list_items, set_expectation | none: not shipped |
+| #W008 | error | | list_items, own_the_problem | none: order failed |
+| #W009 | delivered | SOGK009 | list_items, share_tracking, flag_unknown_item, offer_pairing | Jetpack, Backpack |
+| #W010 | in-transit | | list_items, share_tracking, build_anticipation | none: not delivered yet |
 
 The pairings were checked with a throwaway script against the dataset, not by app code.
 

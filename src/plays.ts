@@ -20,6 +20,13 @@ type OrderRule = { when: (facts: OrderFacts) => boolean; attach: Play }
 // Rows keep the order of the table in docs/TRIGGERS.md, which is the order plays are returned in.
 const ORDER_RULES: OrderRule[] = [
   {
+    when: () => true, // every verified order: this one is about layout, not content
+    attach: {
+      play: 'list_items',
+      hint: 'Start with one line that gives the order status. Then put each name in `items` on its own line starting with "- ". Then say the rest. Leave a blank line between those three parts.',
+    },
+  },
+  {
     when: (f) => f.trackingUrl !== null,
     attach: { play: 'share_tracking', hint: 'Give the tracking link on its own line.' },
   },
