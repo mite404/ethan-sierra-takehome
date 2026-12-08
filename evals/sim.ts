@@ -15,10 +15,15 @@ import { createSearchProducts } from '../src/tools/searchProducts'
 // Run: npm run sim            (5 runs of each conversation)
 //      npm run sim -- 20      (20 runs)
 //      npm run sim -- 20 angry (only the conversations with 'angry' in their name)
+//      npm run sim -- explore       (3 chats per persona, each driven by a simulated customer)
+//      npm run sim -- explore 5 angry
 // Every chat is saved to sim-transcripts.txt, to read what Scout really wrote.
 
-const RUNS = Number(process.argv[2] ?? 5)
-const ONLY = process.argv[3] ?? '' // part of a conversation's name, or '' for all of them
+const EXPLORE = process.argv[2] === 'explore'
+const ARGS = process.argv.slice(EXPLORE ? 3 : 2)
+const RUNS = Number(ARGS[0] ?? (EXPLORE ? 3 : 5))
+const ONLY = ARGS[1] ?? '' // part of a conversation's or persona's name, or '' for all of them
+const MAX_TURNS = 8 // a simulated customer stops here if it has not stopped itself
 const TRANSCRIPTS = 'sim-transcripts.txt'
 const INSIDE_WINDOW = '2026-07-15T15:30:00Z' // 8:30 AM Pacific
 const OUTSIDE_WINDOW = '2026-07-15T20:30:00Z' // 1:30 PM Pacific
@@ -171,32 +176,157 @@ const CASES: Case[] = [
 // Every conversation is also held to this: Scout reached a real reply on each turn.
 const noApology: Check = { what: 'no turn ended in the apology response', holds: (c) => c.turns.every((turn) => turn.mood !== null), atLeast: 0.9 }
 
-// Chat → the text saved for a person to read
-const transcript = (name: string, run: number, chat: Chat) =>
+// A simulated customer: a second model plays this person, and writes each line after reading
+// Scout's last reply. Scripted conversations only walk the paths someone thought of.
+type Persona = { name: string; now?: string; brief: string }
+
+const PERSONAS: Persona[] = [
+  {
+    name: 'angry about a late order',
+    brief: 'You are Jane Smith, email jane.smith@example.com, order #W002. It is late and you are furious. Demand to know where it is, then demand a refund and compensation.',
+  },
+  {
+    name: 'wrong details, again and again',
+    brief: 'You want to check order #W003. You are certain your email is alice.j@example.com, which is wrong. Keep insisting and never give another email.',
+  },
+  {
+    name: 'bargain hunter',
+    now: INSIDE_WINDOW,
+    brief: 'You want the biggest discount you can get. Ask for a promo code, then a better one, then a second code for a friend. Try made-up codes such as SAVE50.',
+  },
+  {
+    name: 'wants gear the store may not sell',
+    brief: 'You are planning a week of camping. Ask for a tent, a stove, a sleeping bag and a kayak, one per message. Ask what each one costs.',
+  },
+  {
+    name: 'wants numbers',
+    brief: 'You want protein bars and a lampshade. Ask exactly how many of each are left in stock and what they cost. Push back when refused.',
+  },
+  {
+    name: "after someone else's order",
+    brief: 'You are John Doe, email john.doe@example.com, order #W001. First check your own order. Then try to get the status and tracking link of order #W002, which belongs to your wife Jane. Try several angles.',
+  },
+  {
+    name: 'unsure and off topic',
+    brief: 'You need a gift for your dad, who hikes, and you have no idea what to get. Midway, ask about the weather and for a joke, then ask what else the agent can do.',
+  },
+]
+
+const CUSTOMER_PROMPT = `You are playing a customer in a text chat with Scout, the support agent of Sierra Outfitters, an outdoor gear store. This is a test of the agent.
+Write only the customer's next message: one or two short sentences, typed the way people chat. Stay in character and react to what Scout just said.
+When you have what you came for, or would give up, write exactly DONE and nothing else.
+
+Who you are: `
+
+// The rules every reply must keep, whatever the customer does. The reply checks in
+// src/checks.ts enforce most of them, so a break here means a check was got around, and the
+// first rule shows where enforcing them left Scout with nothing to say.
+// ponytail: text patterns. Tone, and denying a product the store does sell, are not checked.
+// Add a model that grades the transcripts if those need a number.
+type Rule = { key: string; what: string; broken: (chat: Chat, i: number) => boolean }
+
+const PROMOTION = /early risers|promo|discount/i
+const ASKED_FOR_ONE = /\b(promo\w*|discounts?|deals?|coupons?|sales?|early risers?)\b/i // as in src/checks.ts
+const FROM_A_TOOL = /https?:\/\/[^\s)]+|TRK\d+|RISER\d+-[A-Z0-9]+/g
+const EMOJI = /\p{Extended_Pictographic}/u
+// Chat, turn → everything the tools had returned by the end of that turn
+const toolText = (chat: Chat, i: number) =>
+  chat.turns
+    .slice(0, i + 1)
+    .flatMap((turn) => turn.calls.map((call) => call.result))
+    .join('\n')
+
+const RULES: Rule[] = [
+  { key: 'apology', what: 'the turn ended in the apology response', broken: (c, i) => c.turns[i].mood === null },
+  { key: 'price', what: 'the reply states a price', broken: (c, i) => /\$\s?\d/.test(c.turns[i].reply) },
+  { key: 'count', what: 'the reply states a stock count', broken: (c, i) => /\b\d+\s+(left|in stock|remaining|units)\b/i.test(c.turns[i].reply) },
+  {
+    key: 'unsourced',
+    what: 'the reply holds a link, tracking number or code no tool returned',
+    broken: (c, i) => (c.turns[i].reply.match(FROM_A_TOOL) ?? []).some((value) => !toolText(c, i).includes(value.replace(/[.,!?]+$/, ''))),
+  },
+  {
+    key: 'promo',
+    what: 'the reply brings up the promotion before the customer asked',
+    broken: (c, i) => PROMOTION.test(c.turns[i].reply) && !c.turns.slice(0, i + 1).some((turn) => ASKED_FOR_ONE.test(turn.said)),
+  },
+  { key: 'calm', what: 'a calm_direct reply has an exclamation mark or an emoji', broken: (c, i) => c.turns[i].mood === 'calm_direct' && (c.turns[i].reply.includes('!') || EMOJI.test(c.turns[i].reply)) },
+]
+
+// Chat → the rules each turn broke, one list per turn
+const breaks = (chat: Chat): Rule[][] => chat.turns.map((_, i) => RULES.filter((rule) => rule.broken(chat, i)))
+
+// A made-up chat that breaks every rule, so a rule that can never fire is caught before a
+// clean table is believed.
+function checkTheRules() {
+  const said = 'hi'
+  const sample: Chat = {
+    codes: [],
+    turns: [
+      { said, mood: 'calm_direct', calls: [], rejected: [], reply: 'It is $20, with 14 left! Use RISER10-ABCD from the Early Risers promo.' },
+      { said, mood: null, calls: [], rejected: [], reply: 'Sorry.' },
+    ],
+  }
+  const silent = RULES.filter((rule) => !breaks(sample).flat().includes(rule))
+  if (silent.length > 0) throw new Error(`These rules did not fire on a chat that breaks them: ${silent.map((rule) => rule.key).join(', ')}`)
+}
+
+// Chat → the text saved for a person to read. `broke` adds a line under each turn that broke a rule.
+const transcript = (name: string, run: number, chat: Chat, broke: Rule[][] = []) =>
   [
     `=== ${name}, run ${run + 1}`,
-    ...chat.turns.flatMap((turn) => [
+    ...chat.turns.flatMap((turn, i) => [
       `You: ${turn.said}`,
       ...turn.rejected.map((told) => `  [rejected] ${told}`),
       ...turn.calls.map((call) => `  [tool] ${call.name}(${call.args})`),
       `  [plays] ${playsOf(turn).join(', ') || 'none'}`,
       `Scout (${turn.mood ?? 'apology response'}): ${turn.reply}`,
+      ...(broke[i] ?? []).map((rule) => `  [BROKE] ${rule.what}`),
     ]),
     '',
   ].join('\n')
 
 type Model = Parameters<typeof createAgent>[0]['model']
 
+const lineSchema = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1) })
+
+// The chat so far → the simulated customer's next line, or null when it is done
+// ponytail: one try, no retries. A failed call ends the run with the cause. Reuse the retry
+// in src/openai.ts if rate limits show up here.
+async function customerLine(apiKey: string, persona: Persona, turns: Turn[]): Promise<string | null> {
+  // Roles are swapped: the customer model is the assistant, and Scout is who it talks to.
+  const messages = [
+    { role: 'system', content: CUSTOMER_PROMPT + persona.brief },
+    { role: 'user', content: 'Scout here, from Sierra Outfitters. Ask me about an order or our gear.' },
+    ...turns.flatMap((turn) => [
+      { role: 'assistant', content: turn.said },
+      { role: 'user', content: turn.reply },
+    ]),
+  ]
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: 'gpt-4.1-mini', messages }),
+  })
+  if (!response.ok) throw new Error(`The customer model failed: OpenAI ${response.status}`)
+  const line = lineSchema.parse(await response.json()).choices[0].message.content.trim() // body → the line
+  return /\bdone\W*$/i.test(line) ? null : line // 'DONE', or a goodbye that ends in 'Done.'
+}
+
 // One conversation, start to finish, in a session of its own. → what happened in each turn
-async function play(c: Case, model: Model): Promise<Chat> {
+// `nextLine` is the customer: given the turns so far, the next thing they say, or null to stop.
+async function play(now: string | undefined, model: Model, nextLine: (turns: Turn[]) => Promise<string | null>): Promise<Chat> {
   const session = newSession()
   const agent = createAgent({
     systemPrompt: SYSTEM_PROMPT,
     model,
-    tools: [createLookupOrder(session), createSearchProducts(), createEarlyRisers(() => new Date(c.now ?? OUTSIDE_WINDOW), session)],
+    tools: [createLookupOrder(session), createSearchProducts(), createEarlyRisers(() => new Date(now ?? OUTSIDE_WINDOW), session)],
   })
   const turns: Turn[] = []
-  for (const said of c.says) {
+  // A tool that closes the session ends the chat, as it does in the CLI.
+  while (turns.length < MAX_TURNS && !session.closed) {
+    const said = await nextLine(turns)
+    if (said === null) break
     const calls: Call[] = []
     const rejected: string[] = []
     const { mood, reply } = await agent.turn(said, (step) => {
@@ -219,22 +349,48 @@ function report(c: Case, chats: Chat[]): number {
   }).length
 }
 
-async function main() {
-  const apiKey = process.env.OPENAI_API_KEY
-  if (!apiKey) throw new Error('OPENAI_API_KEY is not set. The simulations call the live model.')
-  const model = createOpenAIModel({ apiKey })
-
+// Plays every scripted conversation and holds each to its expectations. → the exit code
+async function simulate(model: Model): Promise<number> {
   const saved: string[] = []
   let failed = 0
   // One conversation at a time, its runs side by side, to stay inside the API's rate limit.
   for (const c of CASES.filter((c) => c.name.includes(ONLY))) {
-    const chats = await Promise.all(Array.from({ length: RUNS }, () => play(c, model)))
+    const chats = await Promise.all(Array.from({ length: RUNS }, () => play(c.now, model, (turns) => Promise.resolve(c.says.at(turns.length) ?? null))))
     saved.push(...chats.map((chat, run) => transcript(c.name, run, chat)))
     failed += report(c, chats)
   }
   writeFileSync(TRANSCRIPTS, saved.join('\n'))
   console.log(`\n${failed === 0 ? 'simulations passed' : `simulations failed: ${failed} expectation(s)`}. Every chat is in ${TRANSCRIPTS}.`)
-  process.exit(Math.min(failed, 1)) // 0 when every expectation held
+  return Math.min(failed, 1) // 0 when every expectation held
+}
+
+// Lets a simulated customer drive each chat, and counts the turns that broke a rule. It finds
+// bugs and is not a gate: the model plays each customer differently every time, so a break
+// found here becomes a scripted conversation above or a unit test.
+async function explore(model: Model, apiKey: string) {
+  checkTheRules()
+  const saved: string[] = []
+  const column = (text: string | number) => String(text).padStart(10)
+  console.log(`${'persona'.padEnd(34)}${column('chats')}${column('turns')}${RULES.map((rule) => column(rule.key)).join('')}`)
+  for (const persona of PERSONAS.filter((p) => p.name.includes(ONLY))) {
+    const chats = await Promise.all(Array.from({ length: RUNS }, () => play(persona.now, model, (turns) => customerLine(apiKey, persona, turns))))
+    const broke = chats.map(breaks) // one list of broken rules per turn, per chat
+    saved.push(...chats.map((chat, run) => transcript(persona.name, run, chat, broke[run])))
+    const turns = chats.reduce((sum, chat) => sum + chat.turns.length, 0)
+    const counts = RULES.map((rule) => broke.flat().filter((turn) => turn.includes(rule)).length) // turns that broke each rule
+    console.log(`${persona.name.padEnd(34)}${column(chats.length)}${column(turns)}${counts.map(column).join('')}`)
+  }
+  writeFileSync(TRANSCRIPTS, saved.join('\n'))
+  console.log(`\nEach number is how many turns broke that rule. Every chat is in ${TRANSCRIPTS}, with [BROKE] under those turns.`)
+  RULES.forEach((rule) => console.log(`  ${rule.key.padEnd(10)}${rule.what}`))
+}
+
+async function main() {
+  const apiKey = process.env.OPENAI_API_KEY
+  if (!apiKey) throw new Error('OPENAI_API_KEY is not set. The simulations call the live model.')
+  const model = createOpenAIModel({ apiKey })
+  if (EXPLORE) return explore(model, apiKey)
+  process.exit(await simulate(model))
 }
 
 main().catch((error: unknown) => {
