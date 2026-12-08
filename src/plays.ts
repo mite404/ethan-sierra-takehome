@@ -119,6 +119,17 @@ const FLAVOURS: { flavour: string; tags: string[] }[] = [
   { flavour: 'base_camp', tags: ['Home Decor', 'Lighting', 'Luxury', 'Interior Style', 'Modern Design', 'Fashion', 'Lifestyle'] },
 ]
 
+const SELLING_FAST_AT_OR_BELOW = 25
+
+/**
+ * What a search says about a product's stock. The count itself is the store's business and is
+ * never sent to the model, which then cannot repeat it to a customer.
+ */
+export function availabilityOf(inventory: number): 'out_of_stock' | 'selling_fast' | 'available' {
+  if (inventory <= 0) return 'out_of_stock'
+  return inventory <= SELLING_FAST_AT_OR_BELOW ? 'selling_fast' : 'available' // 14 → 'selling_fast', 26 → 'available'
+}
+
 /** The flavour for a product's tags, or undefined when no tag sets one. */
 export function flavourFor(tags: string[]): string | undefined {
   return FLAVOURS.find((bucket) => bucket.tags.some((t) => tags.includes(t)))?.flavour // tags → flavour
@@ -148,7 +159,7 @@ const SEARCH_RULES: SearchRule[] = [
   },
   {
     when: (s) => s.hasNewLowStock,
-    attach: { play: 'low_stock', hint: 'Mention once that it is nearly gone, with the count. No pressure.', sell: true },
+    attach: { play: 'low_stock', hint: 'Mention once that it is selling fast. If the customer asked how many are left, first say you cannot share exact numbers. No pressure.', sell: true },
   },
 ]
 

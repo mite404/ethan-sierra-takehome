@@ -90,7 +90,7 @@ product mentions any of them, nothing matches. A `product` that is exactly a cat
 read as a tag.
 
 Facts: `intent` (`browsing` or `specific`), `matches` (up to three products, each with
-name, SKU, description, tags, inventory, and a flavour), and `pairing` (one product, or
+name, SKU, description, tags, availability, and a flavour), and `pairing` (one product, or
 none; always none when intent is `browsing`).
 
 | Play | Fires when | Hint | Sell |
@@ -98,20 +98,21 @@ none; always none when intent is `browsing`).
 | `two_picks` | intent is `browsing` and there are 2 or more matches | Offer the top two, one line each, then ask which fits. | |
 | `ask_one_question` | there are no matches | Say nothing matched, then ask one question about what they will be doing. | |
 | `pairs_well` | intent is `specific` and `pairing` is present | Answer their question about the product first. Then add one light sentence naming the `pairing` product and why it goes with theirs. Say it once and do not push. | yes |
-| `low_stock` | any match has inventory of 20 or less | Mention once that it is nearly gone, with the count. No pressure. | yes |
+| `low_stock` | any match is `selling_fast` | Mention once that it is selling fast. If the customer asked how many are left, first say you cannot share exact numbers. No pressure. | yes |
 
 `pairing` is picked for the top match with the same scoring as order pairings above: the
 in-stock product sharing the most tags, with at least one. The Red Shoes and the Lampshade
 share no tag with anything, so they get no pairing. This is the nearest thing to a cart
 moment: the app has no cart, and a `specific` search is the customer settling on a product.
 
-The threshold of 20 is a placeholder. Today it fires for the Protein Bars and the
-Lampshade, which both have 14.
+`availability` is `out_of_stock` at 0, `selling_fast` from 1 to 25, and `available` from 26
+up. The count is never sent to the model. Today the Protein Bars and the Lampshade, which
+both have 14, are `selling_fast`.
 
 Code limits how often the selling plays are returned (ADR entry 34). `pairs_well` is
 returned once per session: after that, no search carries a `pairing` or the play, whatever
 the product. `low_stock` is returned once for each product; after that the product no
-longer triggers the play, though its `inventory` is still reported. A search that offers no
+longer triggers the play, though its `availability` is still reported. A search that offers no
 pairing (a `browsing` search, or a product with nothing to pair) does not use the offer up.
 
 ## issue_early_risers_code

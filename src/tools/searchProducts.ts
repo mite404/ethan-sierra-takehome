@@ -1,10 +1,9 @@
 import { z } from 'zod'
 import { CATALOG, type Product } from '../data'
-import { flavourFor, pairingsFor, searchPlays } from '../plays'
+import { availabilityOf, flavourFor, pairingsFor, searchPlays } from '../plays'
 import { defineTool } from '../tool'
 
 const MAX_MATCHES = 3
-const LOW_STOCK_AT_OR_BELOW = 20 // placeholder threshold (docs/TRIGGERS.md)
 
 // Every tag in the catalog, so the model can only pass a tag that exists.
 const CATALOG_TAGS = [...new Set(CATALOG.flatMap((p) => p.Tags))]
@@ -37,7 +36,7 @@ const toMatch = (product: Product) => ({
   sku: product.SKU,
   description: product.Description,
   tags: product.Tags,
-  inventory: product.Inventory,
+  availability: availabilityOf(product.Inventory), // 14 → 'selling_fast'; the count stays here
   flavour: flavourFor(product.Tags),
 })
 
@@ -97,7 +96,7 @@ export function createSearchProducts() {
   return defineTool({
     name: 'search_products',
     description:
-      'Searches the Sierra Outfitters catalog and returns matching products with description, tags, and stock. Use it for any product question or recommendation.',
+      'Searches the Sierra Outfitters catalog and returns matching products with description, tags, and availability. Use it for any product question or recommendation.',
     status: 'searching the catalog...',
     schema: z.strictObject({
       query: z
@@ -125,7 +124,7 @@ export function createSearchProducts() {
       const pairing = (intent === 'specific' && !pairingOffered && top && pairingsFor([top], 1)[0]) || null
       if (pairing) pairingOffered = true
 
-      const newLowStock = matches.filter((p) => p.Inventory <= LOW_STOCK_AT_OR_BELOW && !lowStockFlagged.has(p.SKU))
+      const newLowStock = matches.filter((p) => availabilityOf(p.Inventory) === 'selling_fast' && !lowStockFlagged.has(p.SKU))
       newLowStock.forEach((p) => lowStockFlagged.add(p.SKU))
 
       return {

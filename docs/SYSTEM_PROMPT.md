@@ -64,7 +64,7 @@ lookup_order: Looks up one order by the customer's email and order number, and r
 ```
 
 ```text
-search_products: Searches the Sierra Outfitters catalog and returns matching products with description, tags, and stock. Use it for any product question or recommendation.
+search_products: Searches the Sierra Outfitters catalog and returns matching products with description, tags, and availability. Use it for any product question or recommendation.
   query: Keywords for what the customer wants, such as "backpack hiking" or a product name. Use product words, not the whole sentence.
   product: The one thing the customer wants to buy, without where or how they will use it: "stove" for "a stove for the trail". Name the item itself; a catalog tag goes in tags. Pass an empty string when they named no kind of product.
   tags: Catalog tags that fit what the customer wants, chosen from the allowed list. Pass an empty list when none clearly fits.
