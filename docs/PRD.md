@@ -173,7 +173,7 @@ src/tools/earlyRisers.ts
 src/plays.ts              trigger rules and flavours
 src/prompts.ts            system prompt, moods, reply schema
 src/checks.ts             reply checks
-src/sim.ts                scripted conversations against the live model
+evals/sim.ts              scripted conversations against the live model
 src/**/*.test.ts          Jest tests, offline, beside the file they test
 data/                     the two datasets
 ```

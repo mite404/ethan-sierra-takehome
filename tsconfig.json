@@ -12,5 +12,5 @@
     "esModuleInterop": true,
     "types": ["node", "jest"]
   },
-  "include": ["src"]
+  "include": ["src", "evals"]
 }

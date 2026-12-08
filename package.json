@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "scripts": {
     "main": "tsx src/index.ts",
+    "e2e": "tsx evals/e2e.ts",
+    "sim": "tsx evals/sim.ts",
     "test": "jest"
   },
   "devDependencies": {
