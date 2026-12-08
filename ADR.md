@@ -632,3 +632,20 @@ to say the count, which leaves the number one slip away from the customer. Trade
 hint is sent once per product per session, so a second request for a count gets no reminder
 to decline, and the catalog has no sales data, so "selling fast" is inferred from a low
 count alone.
+
+## 60. The low-stock warning waits until the search names the product
+
+2026-12-08. The `low_stock` play used to fire for any search that returned a product low on
+stock. Asked what to take on a day hike, Scout suggested the Protein Bars and added that
+they were selling fast in 19 of 20 chats. Urgency on a product Scout chose reads as pushy,
+so the warning should wait until the customer asks for the product. The play now fires only
+when the search words, taken from the query and the `product` argument, hold a word of the
+product's name or its SKU. The first attempt used the model's `intent` label and fired only
+on a `specific` search. Live, the model called "do you have protein bars?" a browsing search
+in 18 of 20 chats, so the warning was sent in 2. Firing whenever the model named any product
+sent the warning on the day hike question in 18 of 20, because the model names a product
+such as "backpack" there. With the name match the warning was sent in 20 of 20 chats asking
+for the Protein Bars or the Lampshade and 0 of 20 on the day hike question. The warning is
+still sent once per product, and a search that does not name the product does not use it up.
+Tradeoff: one word of the name is enough, so "pro" asks for both the Skis and the Hairbrush,
+which cannot misfire today because neither is low on stock.
