@@ -1,7 +1,7 @@
 import { CATALOG, type Order, type Product } from './data'
 import type { Play } from './tool'
 
-// The trigger tables from docs/TRIGGERS.md as data. Code picks the plays; the model
+// The trigger tables as data. Code picks the plays; the model
 // only decides how to say them.
 
 // What lookup_order tells the model about one verified order.
@@ -17,7 +17,7 @@ type OrderFacts = {
 // One row of a trigger table: when the facts match, attach the play.
 type OrderRule = { when: (facts: OrderFacts) => boolean; attach: Play }
 
-// Rows keep the order of the table in docs/TRIGGERS.md, which is the order plays are returned in.
+// The order of the rows is the order plays are returned in.
 const ORDER_RULES: OrderRule[] = [
   {
     when: () => true, // every verified order: this one is about layout, not content
@@ -100,7 +100,7 @@ export const EARLY_RISERS_PLAYS = {
   },
 } satisfies Record<string, Play>
 
-/** The plays for one verified order, in the order of the table in docs/TRIGGERS.md. */
+/** The plays for one verified order, in the order of the rules above. */
 export function orderPlays(facts: OrderFacts): Play[] {
   return ORDER_RULES.filter((rule) => rule.when(facts)).map((rule) => rule.attach) // OrderFacts → Play[]
 }
@@ -118,7 +118,7 @@ export function pairingsFor(items: Product[], limit: number): Product[] {
     .slice(0, limit)
 }
 
-// Flavours from docs/TONE.md section 2: how Scout talks about one product, picked from its tags.
+// Flavours: how Scout talks about one product, picked from its tags.
 // Buckets are checked in this order and the first match wins.
 const FLAVOURS: { flavour: string; tags: string[] }[] = [
   { flavour: 'gear_nerd', tags: ['High-Tech', 'Advanced Cloaking', 'Personal Flight', 'Safety-Enhanced', 'Stealth'] },
@@ -148,7 +148,6 @@ export function flavourFor(tags: string[]): string | undefined {
 type SearchSignals = { intent: 'browsing' | 'specific'; matchCount: number; hasPairing: boolean; hasNewLowStock: boolean }
 type SearchRule = { when: (s: SearchSignals) => boolean; attach: Play }
 
-// Rows keep the order of the table in docs/TRIGGERS.md.
 const SEARCH_RULES: SearchRule[] = [
   {
     when: (s) => s.intent === 'browsing' && s.matchCount >= 2,
@@ -172,7 +171,7 @@ const SEARCH_RULES: SearchRule[] = [
   },
 ]
 
-/** The plays for one product search, in the order of the table in docs/TRIGGERS.md. */
+/** The plays for one product search, in the order of the rules above. */
 export function searchPlays(signals: SearchSignals): Play[] {
   return SEARCH_RULES.filter((rule) => rule.when(signals)).map((rule) => rule.attach) // SearchSignals → Play[]
 }

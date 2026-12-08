@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-// One conversational move code attaches to a tool result (docs/TRIGGERS.md).
+// One conversational move code attaches to a tool result .
 export type Play = { play: string; hint: string; sell?: true }
 
 // What every tool returns: facts the model may state, and the plays to make with them.
@@ -24,7 +24,7 @@ type Tool = {
 
 const STRIKES_BEFORE_REMOVAL = 2
 
-// Messages sent back to the model. The wording is in docs/SYSTEM_PROMPT.md section 3.
+// Messages sent back to the model.
 
 const unavailableMessage = (name: string) =>
   `${name} is unavailable for the rest of this turn. Tell the customer you couldn't complete that step and suggest they ask again.`

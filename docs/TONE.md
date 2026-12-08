@@ -1,6 +1,7 @@
 # Tone: mood and flavour prompts
 
-Status: draft for audit. First run against the live model on 2026-12-06.
+Status: planning notes, written before the build and not kept up to date. The wording the
+model is sent lives in `src/`: prompts, tool descriptions, play hints, and rejection notes.
 
 The brand voice is fixed in [SYSTEM_PROMPT.md](SYSTEM_PROMPT.md). These prompts adjust it:
 a mood for how the customer feels, and a flavour for what the product is. The tone for

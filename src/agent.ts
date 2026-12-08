@@ -6,7 +6,7 @@ import { newTurn, toOpenAITool } from './tool'
 const MODEL = 'gpt-4.1-mini'
 const MAX_MODEL_CALLS = 8 // per turn, never per session (ADR 24)
 const MAX_BAD_REPLIES = 2 // the first is retried once, the second ends the turn (ADR 20)
-// Copied from docs/SYSTEM_PROMPT.md section 4. Plain on purpose.
+// Plain on purpose.
 const APOLOGY_RESPONSE = 'Sorry, I hit a snag putting that answer together. Could you ask me once more?'
 
 const RESPONSE_FORMAT = {
@@ -33,7 +33,7 @@ type ModelRequest = {
 type Choice = { finish_reason: string; message: { content: string | null; refusal?: string | null; tool_calls?: ToolCall[] } }
 type ModelResponse = { choices: Choice[] }
 
-// Sent to the model with a reply it must write again. The wording is in docs/SYSTEM_PROMPT.md section 3.
+// Sent to the model with a reply it must write again.
 // "in the same mood" stops the model dodging a mood's rule by picking another mood. It is
 // left out when the reply could not be read at all, because the mood may be the broken part.
 const rejectedNote = (problem: string, sameMood: boolean) =>

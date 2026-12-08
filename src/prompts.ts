@@ -1,8 +1,8 @@
 import { z } from 'zod'
 
-// Everything the model is told that is not a tool result. The wording is audited in
-// docs/SYSTEM_PROMPT.md and docs/TONE.md, and src/prompts.test.ts fails when this file and
-// those two documents differ.
+// The system prompt, with its mood and flavour prompts. This file is the only copy: edit the
+// wording here. A tool's description is in its own file, play hints are in src/plays.ts, and
+// rejection notes are in src/checks.ts, each beside the code that decides when it is sent.
 
 const MOODS = ['trail_buddy', 'patient_guide', 'calm_direct'] as const
 

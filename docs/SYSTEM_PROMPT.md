@@ -1,6 +1,7 @@
 # System prompt and tool text
 
-Status: draft for audit. First run against the live model on 2026-12-06.
+Status: planning notes, written before the build and not kept up to date. The wording the
+model is sent lives in `src/`: prompts, tool descriptions, play hints, and rejection notes.
 
 This is the system prompt, the tool descriptions, and the messages code sends back to the
 model. Mood and flavour prompts are in [TONE.md](TONE.md). The model is `gpt-4.1-mini`,

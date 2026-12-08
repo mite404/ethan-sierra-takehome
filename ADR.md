@@ -883,3 +883,18 @@ name is not told a promotion exists, which is what the brief asks for and costs 
 misspelling such as "erly rizers" is not recognised, and "I'm an early riser" counts as
 asking. Scout says it cannot share promotions and never that there are none, which would be
 false.
+
+## 77. The prompts live in `src/prompts.ts` only
+
+2026-12-08. The system prompt and the mood and flavour prompts were kept twice: as prose in
+`docs/SYSTEM_PROMPT.md` and `docs/TONE.md`, and as code in `src/prompts.ts`, written from
+the docs by a script that was never in the repo. Six tests failed when the two differed by a
+character. That made the docs the source, which was never the intent: they were planning
+notes written before the build. `src/prompts.ts` is now the only copy and is edited by hand.
+The six comparison tests are gone, and three remain that check every mood and every flavour
+has a prompt and no placeholder is left unfilled. Each file in `docs/` opens with a line
+saying it is planning notes and is not kept up to date. Tool descriptions, play hints and
+rejection notes stay where they were, each beside the code that decides when it is sent.
+Tradeoffs: nobody can read the prompt as a formatted document any more, and the docs will
+drift from the code, which the banner says. Whether the wording works was never something
+those tests could show. The simulations measure that.

@@ -55,7 +55,7 @@ customer line
 | --- | --- |
 | `src/index.ts`, `src/chat.ts` | The terminal, and the loop from a typed line to a printed reply |
 | `src/agent.ts`, `src/checks.ts`, `src/tool.ts` | The agent loop, the reply rules, and tool dispatch |
-| `src/tools/`, `src/plays.ts`, `src/prompts.ts` | The three tools, the plays, and the prompts built from `docs/` |
+| `src/tools/`, `src/plays.ts`, `src/prompts.ts` | The three tools, the plays, and the prompts |
 
 ## Testing
 
@@ -89,7 +89,7 @@ person or a model as judge. The terminal drawing was checked by hand, not by a k
 ## Voice
 
 Scout's brand voice is fixed. Two things adjust it on each reply: a mood and a flavour.
-The full prompts are in [docs/TONE.md](docs/TONE.md).
+The full prompts are in [src/prompts.ts](src/prompts.ts).
 
 ### Mood: how Scout talks to this customer
 

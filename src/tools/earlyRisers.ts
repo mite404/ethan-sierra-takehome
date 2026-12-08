@@ -56,7 +56,7 @@ function newCode(promo: Promo): string {
   return `${promo.codeWord}${promo.percentOff}-${suffix}`
 }
 
-// Sent to the model while the tool is held back. The wording is in docs/SYSTEM_PROMPT.md section 3.
+// Sent to the model while the tool is held back.
 const NOT_OFFERED_NOTE =
   'issue_early_risers_code is not offered yet, because the customer has not asked for the Early Risers Promotion by name. If they ask about discounts or promotions without naming one, say you cannot share promotions and offer to help with an order or gear. Do not name or describe any promotion. If they ask about anything else, answer that as usual.'
 

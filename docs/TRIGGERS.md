@@ -1,6 +1,7 @@
 # Trigger table
 
-Status: draft for audit, 2026-11-28. Nothing in this document is built yet.
+Status: planning notes, written before the build and not kept up to date. The wording the
+model is sent lives in `src/`: prompts, tool descriptions, play hints, and rejection notes.
 
 A **play** is one conversational move that code attaches to a tool result. The model does
 not choose plays. It reads each play's hint and decides the wording.

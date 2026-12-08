@@ -1,6 +1,7 @@
 # Tickets
 
-Status: draft for audit, 2026-11-28. No ticket has been started.
+Status: planning notes, written before the build and not kept up to date. The wording the
+model is sent lives in `src/`: prompts, tool descriptions, play hints, and rejection notes.
 
 Twelve tickets, in build order, except that ticket 12 is built straight after ticket 9.
 Tickets 1 to 5 and 8 need no API key. Tickets 6, 7, 10, and 12 need a working key for their

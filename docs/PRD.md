@@ -1,6 +1,7 @@
 # PRD: Scout, the Sierra Outfitters chat agent
 
-Status: draft for audit, 2026-11-28. Nothing in this document is built yet.
+Status: planning notes, written before the build and not kept up to date. The wording the
+model is sent lives in `src/`: prompts, tool descriptions, play hints, and rejection notes.
 
 Related documents:
 
