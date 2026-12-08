@@ -78,7 +78,7 @@ function anyMoodProblems(text: string, toolResults: string[]): string[] {
   const internal = [...new Set(text.replace(LINK, ' ').replace(EMAIL, ' ').match(INTERNAL_NAME))] // each name once
 
   return [
-    ...(PRICE.test(text) ? ['it states a price, and the catalog has no prices'] : []),
+    ...(PRICE.test(text) ? ['it holds a dollar amount, and the catalog has no prices. Say you have no prices to share, and leave out every amount, including one the customer typed'] : []),
     ...(internal.length > 0 ? [`it shows ${internal.join(', ')}, which the customer should never see: that is a name used inside this app. Say what you can do in plain words, such as "look up an order" or "search our catalog"`] : []),
     ...links.filter((link) => !fromATool(link)).map((link) => `it contains a link no tool returned: ${link}`),
     ...codes.filter((code) => !fromATool(code)).map((code) => `it contains ${code}, which reads as a discount code and did not come from issue_early_risers_code. Do not invent a code or repeat one the customer typed; call it "that code" or "that item number". Only show a code that issue_early_risers_code returned`),
