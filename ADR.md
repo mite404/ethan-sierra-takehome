@@ -834,3 +834,16 @@ measurement, picked as several long paragraphs and far more than an order number
 and a question need. A customer who pastes a long email thread has to trim it. The count is
 in characters and not tokens, which needs no tokenizer and is a number a customer can act
 on.
+
+## 74. A request with no answer is cancelled after 30 seconds
+
+2026-12-08. A request to OpenAI had no time limit, so one that never answered left the
+customer watching "thinking..." until they pressed Ctrl+C. The client now cancels a request
+itself after 30 seconds, through the `signal` that `fetch` already takes, and the limit
+covers the body as well as the headers. The failure reaches the chat like any other: the
+cause goes to the log and the customer gets the retry offer. A timeout is not tried again
+automatically. A lost connection, a rate limit and a server error fail in under a second and
+still get three tries, but three timeouts would be 90 seconds of silence, so after one the
+customer chooses. Tradeoffs: 30 seconds is a judgement, several times a normal answer, and a
+slow but healthy answer past it is thrown away. `timeoutMs` exists so the tests can use 20
+milliseconds, and nothing else sets it.
