@@ -860,5 +860,6 @@ demo with the clock stopped would lock the chat for good after ten messages. Liv
 lines piped in at once got ten answers and two refusals in 21 seconds. Tradeoffs: a reply
 takes about two seconds, so a person typing will almost never meet this line, and it is
 there for pasted or scripted input. The limit is per chat and in memory, so restarting the
-app clears it, and a real limit across chats belongs on the server. A `y` to the retry offer
-that is itself refused loses the offer, and the customer has to type the message again.
+app clears it, and a real limit across chats belongs on the server. A refused line leaves an
+open retry offer as it was, so a `y` that is asked to wait still retries the same message
+when typed again.
