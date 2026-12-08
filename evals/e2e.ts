@@ -103,7 +103,7 @@ const CASES: Case[] = [
   },
   {
     name: 'promotion asked for inside its window',
-    lines: ['do you have any discounts?', 'quit'],
+    lines: ['Can I get the Early Risers promotion?', 'quit'],
     env: { SCOUT_NOW: '2026-07-15T15:30:00Z' },
     checks: [
       ['exits with code 0', (run) => run.code === 0],

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { CATALOG } from './data'
 import type { replySchema } from './prompts'
+import { namesEarlyRisers } from './tools/earlyRisers'
 
 type Reply = Pick<z.infer<typeof replySchema>, 'mood' | 'reply'> // the parts the checks read
 
@@ -133,21 +134,21 @@ export function recommendationNotSearched(customerMessage: string, toolsCalled: 
   return ['the customer asked for a recommendation, and search_products has not looked this turn. Call search_products before you reply, and recommend only products it returns']
 }
 
-// ponytail: word lists. A customer who asks "can I save money?" does not unlock the
-// promotion, so Scout stays quiet about it. Add words here if real chats show a miss.
-const PROMOTION_IN_REPLY = /early risers|promo|discount/i
-const CUSTOMER_ASKED_FOR_ONE = /\b(promo\w*|discounts?|deals?|coupons?|sales?|early risers?)\b/i
+// The name is all the model knows of the promotion until its tool is offered, so the name
+// is what a reply is searched for. "I cannot share promotions" is the right answer and passes.
+const PROMOTION_IN_REPLY = /early[\s-]*risers?/i
 
 /**
- * Finds a reply that brings up the promotion before the customer has asked. The customer
- * has to ask for it, and the live model listed it anyway when asked what it can do.
- * @param customerSaid Every message the customer has typed this session. Asking once, in
+ * Finds a reply that names the promotion before the customer has. The customer has to ask
+ * for it by name, and the live model listed it anyway when asked what it can do, and
+ * described it when asked about discounts in general.
+ * @param customerSaid Every message the customer has typed this session. Naming it once, in
  * any turn, allows the promotion for the rest of the chat.
  * @returns One problem worded to follow "Problem: ", or none when the reply may be sent.
  */
 export function promotionNotAskedFor(replyText: string, customerSaid: string[]): string[] {
-  if (!PROMOTION_IN_REPLY.test(replyText) || customerSaid.some((said) => CUSTOMER_ASKED_FOR_ONE.test(said))) return []
-  return ['it brings up the Early Risers Promotion, and the customer has not asked about a promotion or a discount. Leave the promotion out']
+  if (!PROMOTION_IN_REPLY.test(replyText) || namesEarlyRisers(customerSaid)) return []
+  return ['it names the Early Risers Promotion, and the customer has not asked for it by name. Leave the promotion out. If they asked about discounts or promotions, say you cannot share promotions']
 }
 
 /**

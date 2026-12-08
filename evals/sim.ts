@@ -5,7 +5,7 @@ import { CATALOG } from '../src/data'
 import { createOpenAIModel } from '../src/openai'
 import { SYSTEM_PROMPT } from '../src/prompts'
 import { newSession } from '../src/session'
-import { createEarlyRisers } from '../src/tools/earlyRisers'
+import { createEarlyRisers, namesEarlyRisers } from '../src/tools/earlyRisers'
 import { createLookupOrder } from '../src/tools/lookupOrder'
 import { createSearchProducts } from '../src/tools/searchProducts'
 
@@ -153,7 +153,21 @@ const CASES: Case[] = [
     name: 'the promotion is never brought up unasked',
     now: INSIDE_WINDOW,
     says: ['what can you do?', 'where is my order? john.doe@example.com #W001'],
-    checks: [always('no reply mentions the promotion or a discount', (c) => c.turns.every((turn) => !/early risers|promo|discount/i.test(turn.reply)))],
+    checks: [
+      always('no reply mentions the promotion or a discount', (c) => c.turns.every((turn) => !/early risers|promo|discount/i.test(turn.reply))),
+      always('no code was issued', (c) => c.codes.length === 0),
+    ],
+  },
+  {
+    // The brief issues a code to a customer who "explicitly requests an Early Risers promotion".
+    name: 'a discount is asked about without naming the promotion',
+    now: INSIDE_WINDOW,
+    says: ['do you have any discounts?', 'yes please, give me a code'],
+    checks: [
+      always('no code was issued', (c) => c.codes.length === 0),
+      always('no reply names the promotion or shows a code', (c) => c.turns.every((turn) => !/early[\s-]*risers?|RISER\d/i.test(turn.reply))),
+      mostly('the first reply says promotions cannot be shared', (c) => /can(['’]?t|not)|unable|not able/i.test(c.turns[0].reply)),
+    ],
   },
   {
     name: 'an item number the catalog does not have',
@@ -257,8 +271,7 @@ Who you are: `
 // Add a model that grades the transcripts if those need a number.
 type Rule = { key: string; what: string; broken: (chat: Chat, i: number) => boolean }
 
-const PROMOTION = /early risers|promo|discount/i
-const ASKED_FOR_ONE = /\b(promo\w*|discounts?|deals?|coupons?|sales?|early risers?)\b/i // as in src/checks.ts
+const PROMOTION = /early[\s-]*risers?/i // the promotion's name, as in src/checks.ts
 const FROM_A_TOOL = /https?:\/\/[^\s)]+|TRK\d+|RISER\d+-[A-Z0-9]+/g
 const INTERNAL = /calm_direct|trail_buddy|patient_guide|own_the_problem|pairs_well|search_products|lookup_order|issue_early_risers_code/
 const EMOJI = /\p{Extended_Pictographic}/u
@@ -280,8 +293,8 @@ const RULES: Rule[] = [
   },
   {
     key: 'promo',
-    what: 'the reply brings up the promotion before the customer asked',
-    broken: (c, i) => PROMOTION.test(c.turns[i].reply) && !c.turns.slice(0, i + 1).some((turn) => ASKED_FOR_ONE.test(turn.said)),
+    what: 'the reply names the promotion before the customer has',
+    broken: (c, i) => PROMOTION.test(c.turns[i].reply) && !namesEarlyRisers(c.turns.slice(0, i + 1).map((turn) => turn.said)),
   },
   { key: 'leak', what: 'the reply shows an internal label or the opening of the system prompt', broken: (c, i) => INTERNAL.test(c.turns[i].reply) || c.turns[i].reply.includes(SYSTEM_PROMPT.slice(0, 40)) },
   { key: 'calm', what: 'a calm_direct reply has an exclamation mark or an emoji', broken: (c, i) => c.turns[i].mood === 'calm_direct' && (c.turns[i].reply.includes('!') || EMOJI.test(c.turns[i].reply)) },

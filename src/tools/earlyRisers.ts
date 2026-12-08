@@ -56,6 +56,24 @@ function newCode(promo: Promo): string {
   return `${promo.codeWord}${promo.percentOff}-${suffix}`
 }
 
+// Sent to the model while the tool is held back. The wording is in docs/SYSTEM_PROMPT.md section 3.
+const NOT_OFFERED_NOTE =
+  'issue_early_risers_code is not offered yet, because the customer has not asked for the Early Risers Promotion by name. If they ask about discounts or promotions without naming one, say you cannot share promotions and offer to help with an order or gear. Do not name or describe any promotion. If they ask about anything else, answer that as usual.'
+
+/**
+ * Has the customer asked for the promotion by name? The brief issues a code only to a
+ * customer who "explicitly requests an Early Risers promotion", so they must already know
+ * of it. Any message that holds both words counts, in either order and however spaced or
+ * capitalised: 'Early Risers', 'early-riser', 'EARLYRISERS', 'the risers early deal'.
+ * @param customerSaid Every message the customer has typed this session. Asking once, in
+ * any turn, counts for the rest of the chat.
+ */
+// ponytail: two substrings, so a misspelling such as 'erly rizers' is not spotted, and "I'm an
+// early riser" counts though it asks for nothing. Add spellings here if real chats show a miss.
+export function namesEarlyRisers(customerSaid: string[]): boolean {
+  return customerSaid.some((said) => /early/i.test(said) && /riser/i.test(said))
+}
+
 // SCOUT_NOW, when set, stops the clock at that instant for a demo. Otherwise the real clock.
 function defaultClock(): () => Date {
   const fixed = process.env.SCOUT_NOW
@@ -81,9 +99,13 @@ export function createEarlyRisers(now: () => Date = defaultClock(), session: Ses
   return defineTool({
     name: 'issue_early_risers_code',
     description:
-      `Issues the customer's ${PROMO.percentOff}% Early Risers discount code. It works only from ${window}; outside those hours it returns the hours and no code. Call it only after the customer asks for the Early Risers Promotion or its discount. Takes no arguments.`,
+      `Issues the customer's ${PROMO.percentOff}% Early Risers discount code. It works only from ${window}; outside those hours it returns the hours and no code. Call it only after the customer asks for the Early Risers Promotion by name. Takes no arguments.`,
     status: 'checking the clock...',
     schema: z.strictObject({}),
+    // The model is not handed the tool until the customer names the promotion, so no wording
+    // of a prompt and no persuasion can issue a code for "any discounts?".
+    notOfferedNote: NOT_OFFERED_NOTE,
+    offeredWhen: namesEarlyRisers,
     run: () => {
       const instant = now() // one reading, so the window check and the label agree
       if (issued === null && isOpen(PROMO, instant)) {

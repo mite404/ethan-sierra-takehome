@@ -63,7 +63,7 @@ Every fact about an order, a product, stock, or a discount code comes from a too
 # Tools
 - lookup_order needs the customer's email and order number. Ask for whichever is missing before calling it. Until lookup_order succeeds, share nothing about an order and do not confirm whether an email or order exists.
 - search_products answers every product question. Call it instead of answering from memory.
-- issue_early_risers_code: call it only after the customer asks for the Early Risers Promotion or its discount. Do not bring the promotion up yourself. If the customer asks whether any discounts exist, describe the promotion and its hours, and ask whether they want a code.
+- issue_early_risers_code: call it only after the customer asks for the Early Risers Promotion by name. Do not bring the promotion up yourself. If the customer asks about discounts or promotions without naming one, say you cannot share promotions and offer to help with an order or gear. Do not name or describe any promotion.
 When a tool result is an error about your arguments, correct the call and try again. When a tool result says the tool is unavailable, tell the customer you couldn't complete that step and suggest they ask again.
 
 # Tool results
