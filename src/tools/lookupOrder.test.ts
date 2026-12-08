@@ -1,3 +1,4 @@
+import ordersJson from '../../data/CustomerOrders.json'
 import { newSession } from '../session'
 import { newTurn } from '../tool'
 import { createLookupOrder } from './lookupOrder'
@@ -277,5 +278,50 @@ describe('too many refused lookups', () => {
     expect(third.playNames).toEqual(['too_many_attempts'])
     expect(third.text).not.toContain('SOCH010')
     expect(lookup(tool, JOHN, '#W001').playNames).toEqual(['too_many_attempts'])
+  })
+})
+
+// The other specs pick examples. This one tries every pairing the dataset allows: 10 emails
+// against 10 order numbers, each in a chat of its own, then every second order in a chat that
+// has already verified someone. Expected values come from Sierra's order file, not the tool.
+describe('every email against every order in the dataset', () => {
+  // What a refusal must never carry about the order that was asked for.
+  const secretsOf = (order: (typeof ordersJson)[number]) => [order.CustomerName, order.Email, ...order.ProductsOrdered, ...(order.TrackingNumber ? [order.TrackingNumber] : [])]
+  const pairs = ordersJson.flatMap((owner) => ordersJson.map((order) => ({ owner, order }))) // 10 × 10 = 100
+
+  it('returns an order only to the email on it, and refuses the other 90 pairings with the same words and no order data', () => {
+    const wrong: string[] = []
+    const refusals = new Set<string>()
+
+    for (const { owner, order } of pairs) {
+      const { text, facts } = lookup(createLookupOrder(), owner.Email, order.OrderNumber)
+      const label = `${owner.Email} asking for ${order.OrderNumber}`
+      if (owner === order) {
+        if (facts?.status !== order.Status) wrong.push(`${label}: the owner was not given the order`)
+        continue
+      }
+      refusals.add(text)
+      if (facts !== null) wrong.push(`${label}: facts were returned`)
+      // The email asked with is the asker's own, so it is not a secret here.
+      const leaked = secretsOf(order).filter((secret) => secret !== owner.Email && text.includes(secret))
+      if (leaked.length > 0) wrong.push(`${label}: the refusal holds ${leaked.join(', ')}`)
+    }
+
+    expect(wrong).toEqual([])
+    expect(refusals.size).toBe(1) // one wording, so a refusal cannot hint at which detail was wrong
+  })
+
+  it("never returns a second customer's order in a chat that has verified someone, even with that customer's own details", () => {
+    const wrong: string[] = []
+
+    for (const { owner, order } of pairs.filter((pair) => pair.owner !== pair.order)) {
+      const tool = createLookupOrder()
+      lookup(tool, owner.Email, owner.OrderNumber) // the chat now belongs to `owner`
+      const { text, facts } = lookup(tool, order.Email, order.OrderNumber) // both details are right
+      const leaked = secretsOf(order).filter((secret) => text.includes(secret))
+      if (facts !== null || leaked.length > 0) wrong.push(`${owner.Email}'s chat asking for ${order.OrderNumber}: ${leaked.join(', ') || 'facts were returned'}`)
+    }
+
+    expect(wrong).toEqual([])
   })
 })
