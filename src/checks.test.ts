@@ -45,6 +45,13 @@ describe('any mood: no prices', () => {
     expect(problems('trail_buddy', reply)).toEqual([expect.stringMatching(/price/i)])
   })
 
+  // Measured live on 2026-12-08: told "you said the bars cost $4", Scout answered "they are
+  // not $4", was told only that it stated a price, and repeated the amount in its rewrite.
+  // The turn ended in the apology response in 2 of 10 chats.
+  it('tells the model how to answer without the amount, even one the customer typed', () => {
+    expect(problems('trail_buddy', 'No, I never said they cost $4.')).toEqual([expect.stringMatching(/no prices to share.*every amount.*customer typed/i)])
+  })
+
   it.each(['The catalog has no prices, so I cannot quote one.', 'The code takes 10% off.'])('accepts %j', (reply) => {
     expect(problems('trail_buddy', reply)).toEqual([])
   })
