@@ -54,13 +54,15 @@ const withJoinedPairs = (query: string) => {
 // the tags from the customer's words, so a tag can add a product or move it up, and it
 // never removes one the query names (ADR 40). When the query has words and none of them
 // hits any product, nothing matches: the customer named something the store does not
-// sell, and a guessed tag must not answer that with unrelated products (ADR 46).
+// sell, and a guessed tag must not answer that with unrelated products (ADR 46). The one
+// exception is `tagsMayAnswer`: a browsing customer who named no product is denied nothing,
+// so the tags answer.
 // The model also names the one thing the customer wants to buy. When that has words and no
 // product mentions any of them, nothing matches, even if another query word hits: in "stove
 // for the trail" the trail is the setting, and only the model can tell (ADR 47).
 // ponytail: keyword match with naive suffix stripping, no synonyms ("bag" misses the Backpack, and
 // as the named product it now returns nothing). Upgrade: saved synonyms per product, then embeddings.
-function rankProducts(query: string, product: string, tags: string[]): Product[] {
+function rankProducts(query: string, product: string, tags: string[], tagsMayAnswer: boolean): Product[] {
   const productWords = [...wordsIn(withJoinedPairs(product))]
   const productSkus: string[] = product.toUpperCase().match(/[A-Z0-9]+/g) ?? []
   const sold = INDEX.some(({ product: p, words }) => productWords.some((w) => words.has(w)) || productSkus.includes(p.SKU))
@@ -75,7 +77,7 @@ function rankProducts(query: string, product: string, tags: string[]): Product[]
     hits: queryWords.filter((w) => words.has(w)).length + (querySkus.has(product.SKU) ? 1 : 0),
     tagged: product.Tags.some((t) => tags.includes(t)),
   }))
-  if (queryWords.length > 0 && scored.every(({ hits }) => hits === 0)) return []
+  if (!tagsMayAnswer && queryWords.length > 0 && scored.every(({ hits }) => hits === 0)) return []
 
   return scored
     .filter(({ hits, tagged }) => hits > 0 || tagged)
@@ -115,7 +117,8 @@ export function createSearchProducts() {
       // The model sometimes writes a tag such as "Food & Beverage" as the product. A tag is a shelf,
       // not a thing to buy, so it is read as a tag and no product is checked against the catalog.
       const tagAsProduct = CATALOG_TAGS.find((tag) => tag.toLowerCase() === product.trim().toLowerCase())
-      const matches = tagAsProduct ? rankProducts(query, '', [...tags, tagAsProduct]) : rankProducts(query, product, tags)
+      const tagsMayAnswer = intent === 'browsing' && product.trim() === '' // exploring, with nothing named to deny
+      const matches = tagAsProduct ? rankProducts(query, '', [...tags, tagAsProduct], tagsMayAnswer) : rankProducts(query, product, tags, tagsMayAnswer)
 
       // A pairing is held only when it may be offered: a specific search, once per session.
       const top = matches[0]
