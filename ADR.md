@@ -822,3 +822,15 @@ conversation in `npm run sim` holds it in place, with its bar at 60% so an unluc
 not fail it. Tradeoffs: the misses come when a first reply is rejected for not searching and
 the rewrite drops the sentence, and the customer learns there is no price here and not where
 to find one, because nothing in the data says where prices live.
+
+## 73. A message over 2,000 characters is refused before the model sees it
+
+2026-12-08. A typed line of any length went to the model. One of 200,000 characters took 53
+seconds to answer and was paid for in full. A message over 2,000 characters is now refused
+by the chat loop before any model call, with one fixed line asking for a shorter one, and
+the chat carries on. The cap sits in `runChat` beside the empty-line check, because both
+decide whether a typed line is a message at all. Tradeoffs: 2,000 is a judgement and not a
+measurement, picked as several long paragraphs and far more than an order number, an email
+and a question need. A customer who pastes a long email thread has to trim it. The count is
+in characters and not tokens, which needs no tokenizer and is a number a customer can act
+on.
