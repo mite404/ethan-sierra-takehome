@@ -750,3 +750,33 @@ three turns in a row ended in the apology response. Orders, codes and links held
 session. Neither fault is fixed yet. Tradeoff: sessions run side by side and do not learn
 from each other, and the stock-count rule also fires when Scout repeats a number only to
 refuse it.
+
+## 68. The input line stays live under the status line
+
+2026-12-08. Entry 65 hid what the customer typed while Scout was thinking, and showed it
+only when the prompt came back. That left a gap where typing seemed to do nothing. Now the
+status line is drawn one line up and the input line sits under it, live. Each redraw of the
+dots saves the cursor, rewrites the line above, and puts the cursor back. A line entered
+early is counted on the status line, as in `thinking... (1 message waiting)`, and written
+out as `You:` when its turn comes. Half-typed text survives the reply. It uses Node's
+readline and no library. Tradeoffs: it resets `prevRows`, a readline field the docs do not
+list, so a renamed field would draw wrapped half-typed text a row off, and a dumb terminal,
+which cannot move the cursor, keeps the status line alone. It was checked in an emulated
+terminal, not yet in CoderPad.
+
+## 69. Only an email the customer typed can cost a lookup attempt
+
+2026-12-08. Given `wrong.one@example.com`, the live model looked up `wrong@example.com` and
+then `one@example.com`. Both were refused and counted, so the customer was locked out after
+two tries of their own. The loop now hands each tool what the customer has typed, and the
+lookup checks the email against it before it reads any order. An email that is not there
+returns the `copy_the_email` play, which tells the model to copy the customer's email, and
+no try is used. Capitals and the punctuation around an email do not matter, and an address
+that is only part of a longer typed one does not count. With realistic emails the lookup
+behaved the same before and after in 10 of 10 chats. With the email above, a made-up email
+was counted in 2 of 12 chats before and 0 of 12 after. That email also showed a fault in my
+own test: the model read "my email is wrong.one@" as "my email is wrong", so the e2e chat
+now uses realistic emails. Tradeoffs: an email the model corrects for the customer, such as
+a fixed typo, is sent back too, which is intended, because the email is what proves who is
+asking. And after being sent back the model asked the customer to check the email in 6 of 6
+chats where a second lookup was the better move.

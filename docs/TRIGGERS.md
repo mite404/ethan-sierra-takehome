@@ -59,6 +59,14 @@ emoji.
 A session gets three tries. The count covers both kinds of refusal, and a successful lookup
 does not reset it.
 
+A lookup with an email the customer never typed is not a refusal and uses up no try (ADR entry
+69). The model made the email up, so it is told to copy the one the customer typed. An address
+that is only part of a longer one they typed does not count as typed.
+
+| Play | Fires when | Hint |
+| --- | --- | --- |
+| `copy_the_email` | the email is not in anything the customer has typed this session | The customer did not type `<email>`, so nothing was looked up. Call lookup_order again with the email copied from their message, character for character. |
+
 | Refused lookup | Plays returned | What the customer sees |
 | --- | --- | --- |
 | first | `recheck_details` or `different_customer` | the refusal |
