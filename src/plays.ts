@@ -148,7 +148,7 @@ export function flavourFor(tags: string[]): string | undefined {
 export const SIGN_OFFS = ['Onward into the unknown!', "I'll see you at the summit!", 'Send it!']
 
 // What the search rules look at. The tool works these out, including what it has already said this session.
-type SearchSignals = { intent: 'browsing' | 'specific'; matchCount: number; namesUnsold: boolean; hasPairing: boolean; hasNewLowStock: boolean }
+type SearchSignals = { intent: 'browsing' | 'specific'; matchCount: number; namesUnsold: boolean; hasPairing: boolean; hasNewLowStock: boolean; calm: boolean }
 type SearchRule = { when: (s: SearchSignals) => boolean; attach: Play }
 
 const SEARCH_RULES: SearchRule[] = [
@@ -183,10 +183,11 @@ const SEARCH_RULES: SearchRule[] = [
   },
   {
     // Only here: a sign-off on every reply read as a habit, about 1 reply in 3 (measured 2026-12-09).
-    when: (s) => s.matchCount >= 1 && !s.namesUnsold,
+    // Not on a calm turn: a cheerful phrase there was rejected, and 7 of 20 angry chats ended in the apology response.
+    when: (s) => s.matchCount >= 1 && !s.namesUnsold && !s.calm,
     attach: {
       play: 'sign_off',
-      hint: `Use one sign-off in this reply, and none in the calm_direct mood. "${SIGN_OFFS[0]}" is the house phrase, so use it most often; "${SIGN_OFFS[1]}" and "${SIGN_OFFS[2]}" are for variety. If the reply asks a question, the question comes last and the sign-off goes before it.`,
+      hint: `If the customer is frustrated or complaining, use the calm_direct mood and no sign-off. Otherwise use one sign-off in this reply. "${SIGN_OFFS[0]}" is the house phrase, so use it most often; "${SIGN_OFFS[1]}" and "${SIGN_OFFS[2]}" are for variety. If the reply asks a question, the question comes last and the sign-off goes before it.`,
     },
   },
 ]

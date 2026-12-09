@@ -159,7 +159,7 @@ export function createSearchProducts() {
 
       return {
         facts: { intent, matches: matches.map(toMatch), pairing: pairing ? toMatch(pairing) : null },
-        plays: searchPlays({ intent, matchCount: matches.length, namesUnsold: namesUnsold(named), hasPairing: pairing !== null, hasNewLowStock: newLowStock.length > 0 }),
+        plays: searchPlays({ intent, matchCount: matches.length, namesUnsold: namesUnsold(named), hasPairing: pairing !== null, hasNewLowStock: newLowStock.length > 0, calm }),
       }
     },
   })
