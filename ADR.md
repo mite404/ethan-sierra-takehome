@@ -951,3 +951,21 @@ right. Tradeoff: a customer who mistyped their email is asked to recheck an orde
 that was fine, and "under that email" is their only cue. Rejected: naming the wrong detail
 only when the email belongs to a customer, because the choice of reply would then show which
 emails are customers. The counts come from one scripted chat and are a sample.
+
+## 81. Notes about held-back tools go ahead of the conversation
+
+2026-12-09. A tool that is held back sends the model a note saying why (ADR 50). The notes
+were the last messages of the request, after the customer's message. ADR 76 added a second
+note, and from that commit on an angry customer who asked about a jetpack got the cheerful
+mood and a hairbrush upsell: the calm mood was picked in 5 of 5 runs before it and in 1 of
+10 after. The model weighs what it reads last, and two notes ending "answer that as usual"
+sat between the complaint and the reply. The notes now go right after the system prompt, so
+the customer's message is last. The calm mood is back to 9 of 10, an unknown item number is
+searched in 10 of 10 (7 of 10 before), and the full simulation suite passes 58 of 58. The
+gates still hold, because a held-back tool is left off the list in code: "any discounts?"
+named the promotion or got a code in 0 of 10 runs. Tradeoff: from further away the notes are
+a little weaker, and an order question with one detail missing drew one stray tool call in
+10 runs, against none before. Rejected: cutting the notes' last sentence, which reached only
+4 of 10. This was missed at ADR 76 because only the promotion simulations were run then, and
+it was found by running the full suite in CoderPad. The full suite now runs before every
+push that changes what the model is sent.
