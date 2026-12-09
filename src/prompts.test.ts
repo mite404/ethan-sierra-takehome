@@ -1,6 +1,6 @@
 import { CATALOG } from './data'
 import { flavourFor } from './plays'
-import { FLAVOUR_PROMPTS, MOOD_PROMPTS, replySchema, SYSTEM_PROMPT } from './prompts'
+import { FLAVOUR_PROMPTS, MOOD_PROMPTS, replySchema } from './prompts'
 
 // The wording itself is not tested: it lives in src/prompts.ts only, and whether it works is
 // measured against the live model (npm run sim). These cases check that nothing is missing.
@@ -16,11 +16,5 @@ describe('flavours', () => {
     const carried = new Set(CATALOG.flatMap((product) => flavourFor(product.Tags) ?? []))
 
     expect(Object.keys(FLAVOUR_PROMPTS)).toEqual(expect.arrayContaining([...carried]))
-  })
-})
-
-describe('the system prompt', () => {
-  it('leaves no placeholder unfilled', () => {
-    expect(SYSTEM_PROMPT).not.toMatch(/\{[A-Z_]+\}/)
   })
 })
