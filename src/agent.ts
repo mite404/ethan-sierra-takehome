@@ -154,13 +154,14 @@ export function createAgent(options: {
         const ready = turn.tools().filter((tool) => tool.offeredWhen(customerSaid))
         const offered = ready.map(toOpenAITool) // Tool[] → OpenAI function tools
         // Why each held-back tool is missing. Sent with this call only and never added to
-        // history, so it is gone once the tool is offered.
+        // history, so it is gone once the tool is offered. They go ahead of the conversation:
+        // placed after the customer's message, they outweighed it (ADR 81).
         const heldBack: Message[] = turn
           .tools()
           .filter((tool) => !ready.includes(tool) && tool.notOfferedNote)
           .map((tool) => ({ role: 'system', content: tool.notOfferedNote }))
         report({ step: 'model' })
-        const response = await options.model(requestFor([system, ...history.slice(0, correctedAt), ...correction, ...history.slice(correctedAt), ...heldBack], offered)).catch((error: unknown) => {
+        const response = await options.model(requestFor([system, ...heldBack, ...history.slice(0, correctedAt), ...correction, ...history.slice(correctedAt)], offered)).catch((error: unknown) => {
           // Nothing but the customer's message was added this turn, so the turn is forgotten.
           // Once a tool has run the turn stays, because the tool remembers what it did (ADR 44).
           if (history.at(-1)?.role === 'user') history.pop()
