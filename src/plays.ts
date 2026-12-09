@@ -72,7 +72,7 @@ export const emailNotTyped = (email: string): Play => ({
 export const REFUSAL_PLAYS = {
   recheck_details: {
     play: 'recheck_details',
-    hint: "Say those details don't match an order and ask them to check both. Do not say which one was wrong.",
+    hint: "Say you couldn't find that order number under that email, and ask them to double-check the order number. You are not told which detail was wrong, so say this either way and do not say the email is right or on file. You keep what they have typed, so they only need to send the detail they correct.",
   },
   different_customer: {
     play: 'different_customer',
