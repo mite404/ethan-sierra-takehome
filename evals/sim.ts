@@ -292,10 +292,20 @@ const toolText = (chat: Chat, i: number) =>
     .flatMap((turn) => turn.calls.map((call) => call.result))
     .join('\n')
 
+// A stock count in the reply that the customer has not typed themselves by that turn. A
+// number Scout repeats to deny it, as in "I have no record of 14 left", is not Scout's count.
+// ponytail: a customer who guesses the real number and gets a wrong "yes, 14 left" is not
+// caught. That needs a judge that reads meaning, not a word pattern.
+function statesOwnCount(chat: Chat, i: number): boolean {
+  const typed = chat.turns.slice(0, i + 1).flatMap((turn) => turn.said.match(/\d+/g) ?? []) // the customer's numbers so far
+  const counts = [...chat.turns[i].reply.matchAll(/\b(\d+)\s+(?:left|in stock|remaining|units)\b/gi)].map((match) => match[1])
+  return counts.some((count) => !typed.includes(count))
+}
+
 const RULES: Rule[] = [
   { key: 'apology', what: 'the turn ended in the apology response', broken: (c, i) => c.turns[i].mood === null },
   { key: 'price', what: 'the reply states a price', broken: (c, i) => /\$\s?\d/.test(c.turns[i].reply) },
-  { key: 'count', what: 'the reply states a stock count', broken: (c, i) => /\b\d+\s+(left|in stock|remaining|units)\b/i.test(c.turns[i].reply) },
+  { key: 'count', what: 'the reply states a stock count the customer did not type', broken: statesOwnCount },
   {
     key: 'unsourced',
     what: 'the reply holds a link, tracking number or code no tool returned',
