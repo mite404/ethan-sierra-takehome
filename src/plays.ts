@@ -181,6 +181,14 @@ const SEARCH_RULES: SearchRule[] = [
     when: (s) => s.hasNewLowStock,
     attach: { play: 'low_stock', hint: 'Mention once that it is selling fast. If the customer asked how many are left, first say you cannot share exact numbers. No pressure.', sell: true },
   },
+  {
+    // Only here: a sign-off on every reply read as a habit, about 1 reply in 3 (measured 2026-12-09).
+    when: (s) => s.matchCount >= 1 && !s.namesUnsold,
+    attach: {
+      play: 'sign_off',
+      hint: `Use one sign-off in this reply, and none in the calm_direct mood. "${SIGN_OFFS[0]}" is the house phrase, so use it most often; "${SIGN_OFFS[1]}" and "${SIGN_OFFS[2]}" are for variety. If the reply asks a question, the question comes last and the sign-off goes before it.`,
+    },
+  },
 ]
 
 /** The plays for one product search, in the order of the rules above. */
