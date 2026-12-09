@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { checkReply, productsNotLookedUp, promotionNotAskedFor, recommendationNotSearched, signOffWithoutSearch } from './checks'
+import { checkReply, priceNotAnswered, productsNotLookedUp, promotionNotAskedFor, recommendationNotSearched, signOffWithoutSearch } from './checks'
 import { replySchema } from './prompts'
 import { newTurn, toOpenAITool } from './tool'
 
@@ -73,7 +73,8 @@ function readReply(choice: Choice): { reply: Reply } | { problem: string } {
 // Choice → the reply to send, or the problems that stop it: it could not be read, or it
 // breaks a rule in src/checks.ts, or it answers about a product nothing looked up this turn,
 // or it answers a recommendation request without a search this turn,
-// or it brings up the promotion before the customer has asked.
+// or it brings up the promotion before the customer has asked,
+// or it ignores a question about what something costs.
 // `sameMood` says whether the rewrite must keep its mood, and `mood` is the one it used, when it could be read.
 function judgeReply(
   choice: Choice,
@@ -91,6 +92,7 @@ function judgeReply(
     ...recommendationNotSearched(asked, toolsCalled),
     ...promotionNotAskedFor(read.reply.reply, customerSaid),
     ...signOffWithoutSearch(read.reply.reply, toolsCalled),
+    ...priceNotAnswered(asked, read.reply.reply),
   ]
   return problems.length === 0 ? read : { problems, sameMood: true, mood: read.reply.mood }
 }

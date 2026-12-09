@@ -171,6 +171,22 @@ export function signOffWithoutSearch(replyText: string, toolsCalled: string[]): 
   )
 }
 
+// 'how much are the skis?', 'what does the backpack cost?', 'any pricing on these?'
+// ponytail: a word list. "How much does it weigh?" is left alone, and so is "what's the
+// damage on those skis?", which is missed. Add phrases here if real chats show a miss.
+const ASKS_A_PRICE = /\b(prices?|priced|pricing|costs?)\b|\bhow much (is|are|for)\b/i
+const SPEAKS_OF_PRICE = /\b(prices?|priced|pricing|costs?)\b/i // 'I have no prices to share'
+
+/**
+ * Finds a reply that ignores a question about cost. Measured live on 2026-12-09: asked "how
+ * much are the skis?", 19 of 80 replies pitched the Skis and never said there are no prices.
+ * @returns One problem worded to follow "Problem: ", or none when the reply may be sent.
+ */
+export function priceNotAnswered(customerMessage: string, replyText: string): string[] {
+  if (!ASKS_A_PRICE.test(customerMessage) || SPEAKS_OF_PRICE.test(replyText)) return []
+  return ['the customer asked what something costs, and the reply does not answer that. The catalog has no prices. Say first that you have no prices to share, then go on with what you can tell them']
+}
+
 /**
  * Checks a reply before the customer sees it. Pure: the same reply and tool results always
  * give the same answer.

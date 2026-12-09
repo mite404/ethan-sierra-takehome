@@ -350,7 +350,7 @@ describe('the trace', () => {
   })
 
   it('writes a rejected reply with what the model was told', async () => {
-    const { chat, log } = setup(['how much is it?'], ['That pack is $49.99!', 'That pack is a good one!'], 0, true)
+    const { chat, log } = setup(['how much is it?'], ['That pack is $49.99!', 'I have no prices to share, but that pack is a good one!'], 0, true)
 
     await chat
 

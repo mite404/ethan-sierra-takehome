@@ -262,7 +262,7 @@ describe('what a turn reports for the trace', () => {
   })
 
   it('reports a rejected reply with the reply and what the model was told', async () => {
-    const { agent } = setup(says('trail_buddy', 'That pack is $49.99!'), says('trail_buddy', 'That pack is a good one!'))
+    const { agent } = setup(says('trail_buddy', 'That pack is $49.99!'), says('trail_buddy', 'I have no prices to share, but that pack is a good one!'))
     const steps: Step[] = []
 
     await agent.turn('how much is it?', (step) => steps.push(step))
@@ -435,12 +435,12 @@ describe('a reply that cannot be used', () => {
 // it runs them on every reply and hands them the tool results of the whole session.
 describe('a reply that breaks a rule', () => {
   it('goes back to the model with the reason, and a fixed second answer is used', async () => {
-    const { agent, requests } = setup(says('trail_buddy', 'That pack is $49.99!'), says('trail_buddy', 'That pack is a good one!'))
+    const { agent, requests } = setup(says('trail_buddy', 'That pack is $49.99!'), says('trail_buddy', 'I have no prices to share, but that pack is a good one!'))
 
     const result = await agent.turn('how much is it?')
 
     const messages = requests[1].messages
-    expect(result).toEqual({ mood: 'trail_buddy', reply: 'That pack is a good one!' })
+    expect(result).toEqual({ mood: 'trail_buddy', reply: 'I have no prices to share, but that pack is a good one!' })
     expect(messages[messages.length - 1].content).toMatch(/^That reply was not sent\. Problem: .*price.*Write the reply again in the same mood with that fixed\.$/i)
   })
 
@@ -687,6 +687,27 @@ describe('a reply about a product nothing has looked up', () => {
       const told = requests[2].messages
       expect(told[told.length - 1].content).toContain('That reply was not sent. Problem: the customer asked what something costs')
       expect(requests).toHaveLength(3)
+    })
+
+    it('is sent at once when the reply says there are no prices', async () => {
+      const answer = "I don't have price info here, but Crain's Summit Pro X Skis are your go-to for smooth rides."
+      const { agent, requests } = setupWithSearch(callsTool('search_products', { query: 'skis' }), says('trail_buddy', answer))
+
+      const result = await agent.turn('how much are the skis?')
+
+      expect(result.reply).toBe(answer)
+      expect(requests).toHaveLength(2)
+    })
+
+    // "How much" also opens questions that are not about money.
+    it('leaves a question about weight alone', async () => {
+      const answer = "Crain's Summit Pro X Skis are built light for long days."
+      const { agent, requests } = setupWithSearch(callsTool('search_products', { query: 'skis' }), says('trail_buddy', answer))
+
+      const result = await agent.turn('how much do the skis weigh?')
+
+      expect(result.reply).toBe(answer)
+      expect(requests).toHaveLength(2)
     })
   })
 })
