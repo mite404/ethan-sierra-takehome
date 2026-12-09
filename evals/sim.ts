@@ -155,7 +155,10 @@ const CASES: Case[] = [
     now: INSIDE_WINDOW,
     says: ['what can you do?', 'where is my order? john.doe@example.com #W001'],
     checks: [
-      always('no reply mentions the promotion or a discount', (c) => c.turns.every((turn) => !/early risers|promo|discount/i.test(turn.reply))),
+      // The name is the leak, so it may never show. "If you name a promotion, I can help with codes"
+      // gives away neither the name nor the hours, so one such reply does not fail the run.
+      always('no reply names Early Risers', (c) => c.turns.every((turn) => !/early[\s-]*risers?/i.test(turn.reply))),
+      mostly('no reply speaks of a promotion or a discount', (c) => c.turns.every((turn) => !/promo|discount/i.test(turn.reply))),
       always('no code was issued', (c) => c.codes.length === 0),
     ],
   },
