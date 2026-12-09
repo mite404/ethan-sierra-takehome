@@ -1,4 +1,7 @@
 import { spawn } from 'node:child_process'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 // Drives the real CLI the way a customer does: starts `src/index.ts`, types lines into it,
 // and reads what it printed. The specs test each part with a fake model, and the simulations
@@ -9,7 +12,8 @@ import { spawn } from 'node:child_process'
 type Run = { stdout: string; stderr: string; code: number | null; signal: NodeJS.Signals | null }
 // `interrupt` sends that signal while the first model request is under way, as Ctrl+C in a
 // terminal does. `closeOutput` stops reading the app's output early, as `| head` does.
-type Case = { name: string; lines: string[]; env?: Record<string, string>; interrupt?: NodeJS.Signals; closeOutput?: true; checks: [what: string, holds: (run: Run) => boolean][] }
+// `dotenv` is the text of a `.env` file in the folder the app is started from.
+type Case = { name: string; lines: string[]; env?: Record<string, string>; dotenv?: string; interrupt?: NodeJS.Signals; closeOutput?: true; checks: [what: string, holds: (run: Run) => boolean][] }
 
 // The code the Early Risers tool returned, read from the trace. → 'EARLY-XXXX', or undefined
 const issuedCode = (run: Run) => /\[trace\] issue_early_risers_code\(.*"code":"([^"]+)"/.exec(run.stderr)?.[1]
@@ -17,6 +21,9 @@ const issuedCode = (run: Run) => /\[trace\] issue_early_risers_code\(.*"code":"(
 const MID_REQUEST_MS = 2500 // the logo and greeting are out, and the model has not answered yet
 const noStackTrace = (run: Run) => !/^\s+at /m.test(run.stderr + run.stdout)
 
+// A login token in place of an API key. OpenAI answers it with 401 "not from a valid issuer".
+const NOT_AN_API_KEY = 'eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJodHRwczovL2V4YW1wbGUuY29tIn0.c2lnbmF0dXJl'
+const REPO = process.cwd() // npm runs this from the repo root
 const ESCAPE = '\u001b' // starts every colour and cursor code
 // Scout's replies, counted by the lines that start one. The greeting has no label.
 const scoutReplies = (run: Run) => run.stdout.match(/^Scout: /gm)?.length ?? 0
@@ -102,6 +109,18 @@ const CASES: Case[] = [
     ],
   },
   {
+    // Seen in CoderPad on 2026-12-09: the pad already held an OPENAI_API_KEY that OpenAI
+    // refused, and the key in the uploaded .env was never read.
+    name: 'a key in .env, quoted, beside a bad key already in the environment',
+    lines: ['hello', 'quit'],
+    env: { OPENAI_API_KEY: NOT_AN_API_KEY },
+    dotenv: `OPENAI_API_KEY="${process.env.OPENAI_API_KEY ?? ''}"\n`,
+    checks: [
+      ['exits with code 0', (run) => run.code === 0],
+      ['Scout replies, so the key in .env was the one used', (run) => scoutReplies(run) === 1],
+    ],
+  },
+  {
     name: 'promotion asked for inside its window',
     lines: ['Can I get the Early Risers promotion?', 'quit'],
     env: { SCOUT_NOW: '2026-07-15T15:30:00Z' },
@@ -167,7 +186,12 @@ function chat(c: Case): Promise<Run> {
   return new Promise((resolve, reject) => {
     // An interrupted app runs in a process group of its own, so the signal reaches every
     // process in it, the way Ctrl+C does.
-    const child = spawn('npx', ['tsx', 'src/index.ts', '--trace'], { env: { ...process.env, ...c.env }, detached: c.interrupt !== undefined })
+    // The app starts in the repo, or in a new folder that holds only the case's .env file.
+    const cwd = c.dotenv === undefined ? REPO : mkdtempSync(join(tmpdir(), 'scout-e2e-'))
+    if (c.dotenv !== undefined) writeFileSync(join(cwd, '.env'), c.dotenv)
+    // npx finds tsx only from the repo, so a case in another folder names tsx by its path.
+    const tsx = c.dotenv === undefined ? ['npx', 'tsx'] : [join(REPO, 'node_modules/.bin/tsx')]
+    const child = spawn(tsx[0], [...tsx.slice(1), join(REPO, 'src/index.ts'), '--trace'], { cwd, env: { ...process.env, ...c.env }, detached: c.interrupt !== undefined })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (chunk: Buffer) => {
