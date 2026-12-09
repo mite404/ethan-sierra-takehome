@@ -144,6 +144,9 @@ export function flavourFor(tags: string[]): string | undefined {
   return FLAVOURS.find((bucket) => bucket.tags.some((t) => tags.includes(t)))?.flavour // tags → flavour
 }
 
+/** The phrases Scout may sign off with. They belong to a reply that searched the catalog. */
+export const SIGN_OFFS = ['Onward into the unknown!', "I'll see you at the summit!", 'Send it!']
+
 // What the search rules look at. The tool works these out, including what it has already said this session.
 type SearchSignals = { intent: 'browsing' | 'specific'; matchCount: number; namesUnsold: boolean; hasPairing: boolean; hasNewLowStock: boolean }
 type SearchRule = { when: (s: SearchSignals) => boolean; attach: Play }

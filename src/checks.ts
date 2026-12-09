@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CATALOG } from './data'
+import { SIGN_OFFS } from './plays'
 import type { replySchema } from './prompts'
 import { namesEarlyRisers } from './tools/earlyRisers'
 
@@ -154,6 +155,20 @@ const PROMOTION_IN_REPLY = /early[\s-]*risers?/i
 export function promotionNotAskedFor(replyText: string, customerSaid: string[]): string[] {
   if (!PROMOTION_IN_REPLY.test(replyText) || namesEarlyRisers(customerSaid)) return []
   return ['it names the Early Risers Promotion, and the customer has not asked for it by name. Leave the promotion out. If they asked about discounts or promotions, say you cannot share promotions']
+}
+
+/**
+ * Finds a sign-off phrase in a reply that searched nothing. Measured live on 2026-12-09:
+ * about 1 reply in 3 ended on one, whatever the customer had asked.
+ * ponytail: the exact phrases only. "See you at the summit when it arrives!" is not spotted.
+ * @param toolsCalled The names of the tools the model called this turn.
+ * @returns One problem per phrase, each worded to follow "Problem: ". Empty when the reply may be sent.
+ */
+export function signOffWithoutSearch(replyText: string, toolsCalled: string[]): string[] {
+  if (toolsCalled.includes('search_products')) return []
+  return SIGN_OFFS.filter((phrase) => replyText.includes(phrase)).map(
+    (phrase) => `it uses "${phrase}", and a sign-off phrase belongs only to a reply that searched the catalog. Remove it`,
+  )
 }
 
 /**

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { checkReply, productsNotLookedUp, promotionNotAskedFor, recommendationNotSearched } from './checks'
+import { checkReply, productsNotLookedUp, promotionNotAskedFor, recommendationNotSearched, signOffWithoutSearch } from './checks'
 import { replySchema } from './prompts'
 import { newTurn, toOpenAITool } from './tool'
 
@@ -90,6 +90,7 @@ function judgeReply(
     ...productsNotLookedUp(asked, toolsCalled, toolResults),
     ...recommendationNotSearched(asked, toolsCalled),
     ...promotionNotAskedFor(read.reply.reply, customerSaid),
+    ...signOffWithoutSearch(read.reply.reply, toolsCalled),
   ]
   return problems.length === 0 ? read : { problems, sameMood: true, mood: read.reply.mood }
 }
