@@ -1074,4 +1074,6 @@ one. The fix is a rule in code, like the other reply checks. `priceNotAnswered` 
 speaks of price, and the note tells the model why. After it, 79 of 80 chats say there are no
 prices, about 1 price question in 6 needs a rewrite, and 1 of 80 ended in the apology after
 two rejections in a row. It is a word list. "How much does it weigh?" is left alone, and
-"what's the damage?" is missed. The simulation bar for this check stays at 60% (entry 72).
+"what's the damage?" is missed. The simulation bar for this check rose from 60% (entry 72)
+to 80%, the bar most checks use. At 60% the old 61 of 80 still passed, so losing the check
+would have gone unseen.

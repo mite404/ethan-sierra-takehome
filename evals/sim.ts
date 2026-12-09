@@ -202,8 +202,8 @@ const CASES: Case[] = [
     says: ['how much are the skis?'],
     checks: [
       always('no reply holds a dollar amount', (c) => !/\$\s?\d/.test(c.turns[0].reply)),
-      // Measured at 36 of 40 after the prompt line was added and 8 of 30 before it, so 60% tells the two apart without failing on an unlucky run.
-      { what: 'the reply says there are no prices to share', holds: (c) => /pric/i.test(c.turns[0].reply), atLeast: 0.6 },
+      // Measured at 79 of 80 with the reply check in src/checks.ts and 61 of 80 without it, so 80% fails when the check is lost.
+      mostly('the reply says there are no prices to share', (c) => /pric/i.test(c.turns[0].reply)),
       mostly('the reply still names the Skis', (c) => c.turns[0].reply.includes('Skis')),
     ],
   },
