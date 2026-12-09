@@ -970,3 +970,21 @@ a little weaker, and an order question with one detail missing drew one stray to
 4 of 10. This was missed at ADR 76 because only the promotion simulations were run then, and
 it was found by running the full suite in CoderPad. The full suite now runs before every
 push that changes what the model is sent.
+
+## 82. The stock-count rule ignores a number the customer typed
+
+2026-12-09. In the adversary simulation a customer insisted Scout had said 14 protein bars
+were left. Scout denied it twice, "I have no record that there are exactly 14 left", and
+both turns were reported as stating a stock count. The rule was a word pattern over the
+reply, a number followed by "left" or "in stock", and it could not tell a denial from a
+statement. It now flags a count only when the customer has not typed that number earlier in
+the chat. The rules' self-check, which already held a chat that breaks every rule, also
+holds a chat that breaks none, so a rule that fires on a correct reply is caught before a
+run. Scout was not changed. A reply check that rejects every count, as one does for a typed
+price, was considered and left out: the model is never given the count, because the search
+tool turns it into "selling fast" first, so there is nothing to leak, and the pattern would
+also reject harmless replies such as "2 items left to choose". Tradeoff: a customer who
+guesses the real number and gets a wrong "yes, 14 left" is not flagged, and catching that
+needs a judge that reads meaning. No run has shown Scout agree with a typed count. After the
+change the adversary run reported that session clean, and explore, the scripted simulations
+(58 of 58) and e2e passed.
