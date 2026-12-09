@@ -15,6 +15,9 @@ const MAX_MESSAGE_LENGTH = 2000
 const MAX_MESSAGES = 10
 const WINDOW_MS = 30_000
 const SLOW_DOWN = 'Scout: My forearms are absolutely pumped! 🥵... Give me a moment to recuperate, then send that again.'
+// After a calm reply: that mood allows no emoji and no exclamation mark, and a line printed by code keeps to it.
+const CALM_GOODBYE = 'Take care.'
+const CALM_SLOW_DOWN = 'Scout: I need a moment to catch up. Please send that again shortly.'
 const TOO_LONG = 'Scout: That one is too long for me to read. Could you send it again in 2,000 characters or fewer?'
 
 // A rejected API key fails the same way on every message, so the chat cannot carry on.
@@ -30,18 +33,26 @@ function messageToSend(line: string, offered: string | null): string | null {
   return answer === 'y' || answer === 'yes' ? offered : line
 }
 
-// (message, when each message of the last 30 seconds was sent) → the fixed line that refuses
-// it, or null when it may go to Scout
-function refusalFor(message: string, recent: number[]): string | null {
+// (message, when each message of the last 30 seconds was sent, was Scout's latest reply calm?)
+// → the fixed line that refuses it, or null when it may go to Scout
+function refusalFor(message: string, recent: number[], calm: boolean): string | null {
   if (message.length > MAX_MESSAGE_LENGTH) return TOO_LONG
-  return recent.length >= MAX_MESSAGES ? SLOW_DOWN : null
+  if (recent.length < MAX_MESSAGES) return null
+  return calm ? CALM_SLOW_DOWN : SLOW_DOWN
 }
+
+// (the mood of Scout's latest reply, whether the chat was calm before it) → is the chat calm now?
+// The apology response has no mood, and leaves things as they were.
+const calmAfter = (mood: string | null, was: boolean): boolean => (mood === null ? was : mood === 'calm_direct')
 
 /**
  * Picks the line Scout leaves on. Each of the two goodbyes gets half of the draws.
  * @param random The draw, from 0 up to and not including 1. The real dice unless a test passes its own.
  */
 export const goodbye = (random: () => number = Math.random): string => GOODBYES[Math.floor(random() * GOODBYES.length)]
+
+// (is the chat calm?, the draw) → the line Scout leaves on
+const farewell = (calm: boolean, random?: () => number): string => (calm ? CALM_GOODBYE : goodbye(random))
 
 /**
  * Runs one chat from the greeting to the goodbye: asks for a line, hands it to Scout, prints
@@ -87,6 +98,7 @@ export async function runChat(options: {
     options.log(`[trace] ${line}`)
   }
   options.print(GREETING)
+  let calm = false // did Scout's latest reply use the calm mood?
   // message → was it answered? A failed call logs its cause and offers the customer a retry.
   const answered = async (message: string): Promise<boolean> => {
     try {
@@ -99,6 +111,7 @@ export async function runChat(options: {
         if (step.step === 'rejected') trace(`rejected: ${step.reply} | told: ${step.told}`)
       })
       options.showStatus(null)
+      calm = calmAfter(mood, calm)
       trace(`mood: ${mood ?? 'none (apology response)'}`)
       options.print(`Scout: ${reply}`)
       options.print('') // a blank line, so each side of the chat stands apart
@@ -127,7 +140,7 @@ export async function runChat(options: {
     if (toSend === null) continue
     const time = now()
     sentAt = sentAt.filter((sent) => time - sent < WINDOW_MS) // drop what has left the window
-    const refusal = refusalFor(toSend, sentAt)
+    const refusal = refusalFor(toSend, sentAt, calm)
     if (refusal !== null) {
       options.print(refusal)
       options.print('')
@@ -138,6 +151,6 @@ export async function runChat(options: {
     if (!(await answered(toSend))) offered = toSend
     if (options.session.closed) break
   }
-  if (!options.session.closed) options.print(goodbye(options.random)) // a tool that closed the chat has had Scout say why
+  if (!options.session.closed) options.print(farewell(calm, options.random)) // a tool that closed the chat has had Scout say why
   trace(`issued codes: ${JSON.stringify(options.session.issuedCodes)}`)
 }
