@@ -12,6 +12,10 @@ type Promo = typeof PROMO
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const CODE_SUFFIX_LENGTH = 4
 
+// Sent to the model while the tool is held back.
+const NOT_OFFERED_NOTE =
+  'issue_early_risers_code is not offered yet, because the customer has not asked for the Early Risers Promotion by name. If they ask about discounts or promotions without naming one, say you cannot share promotions and offer to help with an order or gear. Do not name or describe any promotion. If they ask about anything else, answer that as usual.'
+
 // Date → the hour (0 to 23) and minute on a wall clock in the promotion's time zone
 function wallClock(promo: Promo, now: Date) {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: promo.timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).formatToParts(now)
@@ -55,10 +59,6 @@ function newCode(promo: Promo): string {
   const suffix = Array.from({ length: CODE_SUFFIX_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('')
   return `${promo.codeWord}${promo.percentOff}-${suffix}`
 }
-
-// Sent to the model while the tool is held back.
-const NOT_OFFERED_NOTE =
-  'issue_early_risers_code is not offered yet, because the customer has not asked for the Early Risers Promotion by name. If they ask about discounts or promotions without naming one, say you cannot share promotions and offer to help with an order or gear. Do not name or describe any promotion. If they ask about anything else, answer that as usual.'
 
 /**
  * Has the customer asked for the promotion by name? The brief issues a code only to a

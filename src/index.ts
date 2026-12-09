@@ -23,8 +23,12 @@ const inColour = process.stdout.isTTY && !process.env.NO_COLOR
 const labelled = (line: string) => (inColour ? styleLabel(line) : line)
 
 const ERASE_LINE = '\r\x1b[2K' // back to the start of the line, then clear it
-
 const DOT_EVERY_MS = 350
+// How many typed-ahead messages are waiting, by count: none, one, more. 'N' is the count.
+const WAITING_NOTE = ['', ' (N message waiting)', ' (N messages waiting)']
+// A dumb terminal cannot move the cursor, so it gets the status line alone, as piped input does.
+const CAN_MOVE_CURSOR = process.stdin.isTTY && process.stdout.isTTY && process.env.TERM !== 'dumb'
+
 let dots: NodeJS.Timeout | undefined // redraws the status line while it is shown
 let status: string | null = null // the status on screen, kept so it can be drawn again
 let waiting = 0 // lines entered and not yet answered: typed ahead, or pasted several at once
@@ -35,8 +39,6 @@ let waiting = 0 // lines entered and not yet answered: typed ahead, or pasted se
 //   You: and sk
 // `keyboard` is set only when a person is typing. Piped input has no input line.
 let keyboard: Interface | undefined
-// A dumb terminal cannot move the cursor, so it gets the status line alone, as piped input does.
-const CAN_MOVE_CURSOR = process.stdin.isTTY && process.stdout.isTTY && process.env.TERM !== 'dumb'
 let inputBelow = false // is the input line on screen, under the status line?
 
 // Draws the prompt and whatever the customer has typed so far, starting on the cursor's line.
@@ -71,9 +73,6 @@ function drawStatus(line: string) {
   // Save the cursor, rewrite the line above the input, and put the cursor back, so typing is never disturbed.
   process.stdout.write(`\x1b7\x1b[${keyboard.getCursorPos().rows + 1}A${ERASE_LINE}${line}\x1b8`)
 }
-
-// How many typed-ahead messages are waiting, by count: none, one, more. 'N' is the count.
-const WAITING_NOTE = ['', ' (N message waiting)', ' (N messages waiting)']
 
 // A line entered while Scout is busy was typed ahead. Readline has just echoed it, so it is
 // taken off the screen, and it is written out as 'You: ...' when its turn comes.

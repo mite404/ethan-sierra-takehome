@@ -8,11 +8,12 @@ const MAX_REFUSALS = 3
 const MAX_PAIRINGS = 2
 const TRACKING_URL = 'https://tools.usps.com/go/TrackConfirmAction?tLabels='
 
-// ' John.Doe@Example.COM ' → 'john.doe@example.com'
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/g // 'jane@example.com', loosely: the tool decides if it is right
 // Sent to the model while the tool is held back.
 const NOT_OFFERED_NOTE =
   'lookup_order is not offered yet, because the customer has not given both an email address and an order number. If they ask about an order, ask for the one that is missing, without calling a tool. If they ask about anything else, answer that as usual.'
+
+// ' John.Doe@Example.COM ' → 'john.doe@example.com'
 const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
 // Did the customer type this email? An address that is only part of a longer one they typed,

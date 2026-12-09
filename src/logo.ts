@@ -65,7 +65,7 @@ const frame = (radius: number) =>
  * @param options.wait Pauses between frames. Tests pass a fake, so they do not really wait.
  */
 export async function showLogo(options: { animate: boolean; write: (text: string) => void; wait?: (ms: number) => Promise<void> }): Promise<void> {
-  const wait = options.wait ?? ((ms: number) => sleep(ms))
+  const wait = options.wait ?? sleep
   options.write('\n\n')
   if (!options.animate) {
     options.write(`${MARK.join('\n')}\n\n\n${WORDMARK}\n`)

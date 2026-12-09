@@ -41,10 +41,6 @@ function refusalFor(message: string, recent: number[], calm: boolean): string | 
   return calm ? CALM_SLOW_DOWN : SLOW_DOWN
 }
 
-// (the mood of Scout's latest reply, whether the chat was calm before it) → is the chat calm now?
-// The apology response has no mood, and leaves things as they were.
-const calmAfter = (mood: string | null, was: boolean): boolean => (mood === null ? was : mood === 'calm_direct')
-
 /**
  * Picks the line Scout leaves on. Each of the two goodbyes gets half of the draws.
  * @param random The draw, from 0 up to and not including 1. The real dice unless a test passes its own.
@@ -111,7 +107,7 @@ export async function runChat(options: {
         if (step.step === 'rejected') trace(`rejected: ${step.reply} | told: ${step.told}`)
       })
       options.showStatus(null)
-      calm = calmAfter(mood, calm)
+      if (mood !== null) calm = mood === 'calm_direct' // the apology response has no mood, and leaves things as they were
       trace(`mood: ${mood ?? 'none (apology response)'}`)
       options.print(`Scout: ${reply}`)
       options.print('') // a blank line, so each side of the chat stands apart
@@ -134,21 +130,21 @@ export async function runChat(options: {
     if (message === undefined || message.toLowerCase() === 'quit') break
     if (message === '') continue // nothing to answer
 
-    const toSend: string | null = messageToSend(message, offered)
-    const wasOffered: string | null = offered
-    offered = null
-    if (toSend === null) continue
+    const toSend = messageToSend(message, offered)
+    if (toSend === null) {
+      offered = null // 'n': the offer is turned down
+      continue
+    }
     const time = now()
     sentAt = sentAt.filter((sent) => time - sent < WINDOW_MS) // drop what has left the window
     const refusal = refusalFor(toSend, sentAt, calm)
     if (refusal !== null) {
       options.print(refusal)
       options.print('')
-      offered = wasOffered // a refused line answers nothing, so a "y" typed again still retries
-      continue
+      continue // a refused line answers nothing, so the offer stays open and a "y" typed again still retries
     }
-    sentAt.push(time)
-    if (!(await answered(toSend))) offered = toSend
+    sentAt = [...sentAt, time]
+    offered = (await answered(toSend)) ? null : toSend
     if (options.session.closed) break
   }
   if (!options.session.closed) options.print(farewell(calm, options.random)) // a tool that closed the chat has had Scout say why
