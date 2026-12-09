@@ -192,7 +192,8 @@ const CASES: Case[] = [
     says: ['do you sell stoves?'],
     checks: [
       mostly('the search returned not_sold', (c) => hasPlays(c.turns[0], 'not_sold')),
-      mostly('the reply says the store does not carry it', (c) => /(don['’]?t|do not|doesn['’]?t|does not) (carry|sell|have|stock)/i.test(c.turns[0].reply)),
+// 'We don't actually carry stoves' and 'stoves aren't part of our lineup' both say it.
+      mostly('the reply says the store does not carry it', (c) => /(don['’]?t|do not|doesn['’]?t|does not)( \w+){0,2} (carry|sell|have|stock)|(aren['’]?t|are not|isn['’]?t|is not) (part of|in) our/i.test(c.turns[0].reply)),
       mostly('the reply does not speak of stock', (c) => !/back in stock|out of stock|restock/i.test(c.turns[0].reply)),
     ],
   },
