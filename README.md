@@ -5,11 +5,12 @@ Early Risers promo codes. Every design decision, with its tradeoff, is in [ADR.m
 
 ## Setup and usage
 
-Needs Node 20.12 or newer and an OpenAI API key in the environment.
+Needs Node 20.12 or newer and an OpenAI API key in a `.env` file in this folder. The file is
+not in git, so add it by hand. A key in `.env` is used before one in the environment (ADR 79).
 
 ```sh
 npm install
-export OPENAI_API_KEY=sk-...
+echo 'OPENAI_API_KEY=sk-...' > .env
 npm run main
 ```
 

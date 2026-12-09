@@ -919,3 +919,18 @@ products is related to a stove, and a word match cannot tell what is. A larger c
 return products that carry the tags the model passed. The counts come from text patterns and
 are approximate: one reply was counted for "don't hang up your hiking boots just yet". A
 made-up item number named as the product also gets `not_sold`.
+
+## 79. The API key is read from `.env` before the environment
+
+2026-12-09. Scout read its key only from the environment. In CoderPad that failed with a
+401, because the pad exports its own `OPENAI_API_KEY`, a login token meant for the proxy
+named in its `OPENAI_BASE_URL`, and Scout always calls OpenAI directly. The brief also asks
+for the key in a file the code reads. Scout now reads `OPENAI_API_KEY` from a `.env` file in
+the folder it is started from, using Node's own `parseEnv`, and falls back to the
+environment when the file or the key is missing. `OPENAI_BASE_URL` is still ignored, so the
+key in the file is never sent to another host. Tradeoffs: the file beating the environment
+is the reverse of the usual order, so an old `.env` wins over a newer exported key, and that
+applies to this one key only. `.env` is not in git, so it has to be added to the pad by
+hand. An e2e case starts the app with a refused token in the environment and the real key in
+`.env`, and every e2e case now starts in a folder of its own so a real `.env` in the repo
+cannot reach it.
