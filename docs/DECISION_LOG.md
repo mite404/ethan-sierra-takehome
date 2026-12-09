@@ -1,6 +1,7 @@
-# Architecture Decision Record
+# Decision log
 
-Short log of design decisions and the tradeoffs behind them. Newest entries go at the bottom.
+Working log of design decisions and the tradeoffs behind them. Newest entries go at the
+bottom. The main ones are summarised in `ADR.md`, with the same numbers.
 
 ## 1. One tool loop, not a router graph
 
