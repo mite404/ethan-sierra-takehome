@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { createAgent } from './agent'
-import { runChat } from './chat'
+import { goodbye, runChat } from './chat'
 import { newSession } from './session'
 import { defineTool } from './tool'
 
@@ -12,7 +12,7 @@ type Model = Parameters<typeof createAgent>[0]['model']
 type ModelRequest = Parameters<Model>[0]
 
 const GREETING = "Scout here, from Sierra Outfitters. 🏔️ Ask me about an order or our gear. Type 'quit' when you're done."
-const GOODBYE = 'Happy trails!'
+const GOODBYE = 'Happy trails! 🌲' // the goodbye these chats draw: `setup` fixes the draw at 0
 const PROMPT = 'You: '
 const RETRY_OFFER = 'Scout: Sorry, I lost my connection for a moment. Would you like me to retry? (y/n)'
 
@@ -66,6 +66,7 @@ function setup(typed: string[], replies: (string | Error | typeof CALLS_LOOKUP)[
     session,
     trace,
     now: () => typedAt[prompts.length - 1] ?? 0, // the time the latest line was typed
+    random: () => 0, // the draw for the goodbye, fixed so every chat here ends the same way
     print: (line) => {
       screen.push(line)
       timeline.push(`print: ${line}`)
@@ -131,7 +132,7 @@ describe('a message that is too long', () => {
 })
 
 describe('messages sent too fast', () => {
-  const SLOW_DOWN = "Scout: Whoa, you're outpacing me on this trail! Give me a moment to catch my breath, then send that again."
+  const SLOW_DOWN = 'Scout: My forearms are absolutely pumped! 🥵... Give me a moment to recuperate, then send that again.'
   const TEN = Array.from({ length: 10 }, (_, i) => `message ${i + 1}`)
   const TEN_REPLIES = TEN.map((_, i) => `reply ${i + 1}`)
 
@@ -169,6 +170,10 @@ describe('messages sent too fast', () => {
 })
 
 describe('leaving the chat', () => {
+  it('picks one of two goodbyes, half of the draws each', () => {
+    expect([0, 0.49, 0.5, 0.99].map((draw) => goodbye(() => draw))).toEqual(['Happy trails! 🌲', 'Happy trails! 🌲', 'Send it! ⛰️', 'Send it! ⛰️'])
+  })
+
   it.each(['quit', 'Quit', '  quit  '])('says goodbye and stops when the customer types %j, without asking the model', async (word) => {
     const { chat, screen, requests } = setup([word, 'are you still there?'])
 

@@ -31,7 +31,7 @@ describe('styling the label at the start of a line', () => {
   })
 
   it('leaves a line with no label alone', () => {
-    expect(styleLabel('Happy trails!')).toBe('Happy trails!')
+    expect(styleLabel('Send it! ⛰️')).toBe('Send it! ⛰️')
     expect(styleLabel('Then Scout: said hi')).toBe('Then Scout: said hi')
   })
 

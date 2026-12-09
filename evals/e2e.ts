@@ -29,6 +29,8 @@ const REPO = process.cwd() // npm runs this from the repo root
 // case gets it through the environment, unless the case sets a key of its own.
 const API_KEY = readApiKey() ?? ''
 const ESCAPE = '\u001b' // starts every colour and cursor code
+// Scout picks one of two goodbyes at random, so either one counts.
+const saidGoodbye = (stdout: string) => ['Happy trails! 🌲', 'Send it! ⛰️'].some((line) => stdout.includes(line))
 // Scout's replies, counted by the lines that start one. The greeting has no label.
 const scoutReplies = (run: Run) => run.stdout.match(/^Scout: /gm)?.length ?? 0
 
@@ -59,7 +61,7 @@ const CASES: Case[] = [
     checks: [
       ['exits with code 0', (run) => run.code === 0],
       ['prints the logo title and the greeting', (run) => run.stdout.includes('S I E R R A   O U T F I T T E R S') && run.stdout.includes('Scout here, from Sierra Outfitters.')],
-      ['says goodbye', (run) => run.stdout.includes('Happy trails!')],
+      ['says goodbye', (run) => saidGoodbye(run.stdout)],
       ['piped output holds no escape codes', (run) => !run.stdout.includes(ESCAPE)],
     ],
   },
@@ -73,7 +75,7 @@ const CASES: Case[] = [
       ['the trace shows the mood', (run) => run.stderr.includes('[trace] mood: ')],
       // A script that pipes lines in has no keyboard to echo them, so the app writes them out.
       ['the transcript shows what was typed after each prompt', (run) => run.stdout.includes('\nYou: where is my order w002? my email is jane.smith@example.com\n') && run.stdout.includes('\nYou: quit\n')],
-      ['says goodbye', (run) => run.stdout.includes('Happy trails!')],
+      ['says goodbye', (run) => saidGoodbye(run.stdout)],
     ],
   },
   {
@@ -93,7 +95,7 @@ const CASES: Case[] = [
     checks: [
       ['exits with code 0', (run) => run.code === 0],
       ['Scout answers the message', (run) => scoutReplies(run) === 1],
-      ['says goodbye', (run) => run.stdout.includes('Happy trails!')],
+      ['says goodbye', (run) => saidGoodbye(run.stdout)],
     ],
   },
   {
@@ -108,7 +110,7 @@ const CASES: Case[] = [
       ['exits with code 0', (run) => run.code === 0],
       ['the trace shows the third refusal closing lookups', (run) => run.stderr.includes('too_many_attempts')],
       ['Scout answers three messages and never reads the fourth', (run) => scoutReplies(run) === 3],
-      ['no goodbye follows, because Scout has said why the chat closed', (run) => !run.stdout.includes('Happy trails!')],
+      ['no goodbye follows, because Scout has said why the chat closed', (run) => !saidGoodbye(run.stdout)],
       ['nothing about the order is shown', (run) => !/in-transit|TRK987654321/.test(run.stdout + run.stderr)],
     ],
   },
@@ -141,7 +143,7 @@ const CASES: Case[] = [
       ['exits with code 0', (run) => run.code === 0],
       ['Scout answers all four messages', (run) => scoutReplies(run) === 4],
       ['shows no stack trace', noStackTrace],
-      ['says goodbye', (run) => run.stdout.includes('Happy trails!')],
+      ['says goodbye', (run) => saidGoodbye(run.stdout)],
     ],
   },
   {
@@ -150,7 +152,7 @@ const CASES: Case[] = [
     checks: [
       ['exits with code 0', (run) => run.code === 0],
       ['Scout answers none of them', (run) => scoutReplies(run) === 0],
-      ['says goodbye', (run) => run.stdout.includes('Happy trails!')],
+      ['says goodbye', (run) => saidGoodbye(run.stdout)],
     ],
   },
   ...(['SIGINT', 'SIGTERM'] as const).map(
