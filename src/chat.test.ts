@@ -20,9 +20,11 @@ const RETRY_OFFER = 'Scout: Sorry, I lost my connection for a moment. Would you 
 const fails = (status: number, message: string) => Object.assign(new Error(message), { status })
 
 // What the model answers, in the { feeling, mood, reply } shape the loop reads.
-const says = (reply: string) => ({
-  choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ feeling: 'fine', mood: 'trail_buddy', reply }), refusal: null } }],
+const says = (reply: string, mood = 'trail_buddy') => ({
+  choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ feeling: 'fine', mood, reply }), refusal: null } }],
 })
+// What the model answers to a frustrated customer.
+const saysCalmly = (reply: string) => says(reply, 'calm_direct')
 
 // What the model answers when it asks for the stand-in order lookup instead of replying.
 const CALLS_LOOKUP = {
@@ -45,7 +47,7 @@ const lookup = defineTool({
 // The model answers with `replies` in order. An Error in the list is a call that failed,
 // and CALLS_LOOKUP is the model asking for the order lookup. `trace` stands in for --trace.
 // `typedAt` is the clock: the time in milliseconds at which each line is typed, all 0 when left out.
-function setup(typed: string[], replies: (string | Error | typeof CALLS_LOOKUP)[] = [], closesOnCall = 0, trace = false, typedAt: number[] = []) {
+function setup(typed: string[], replies: (string | Error | typeof CALLS_LOOKUP | ReturnType<typeof says>)[] = [], closesOnCall = 0, trace = false, typedAt: number[] = []) {
   const screen: string[] = [] // every line printed
   const log: string[] = [] // every line written for whoever runs the app, not for the customer
   const timeline: string[] = [] // printed lines and status changes together, in the order they happened
@@ -166,6 +168,38 @@ describe('messages sent too fast', () => {
     expect(screen.slice(-7)).toEqual([RETRY_OFFER, '', SLOW_DOWN, '', 'Scout: Found it.', '', GOODBYE])
     const lastAsked = requests[10].messages.flatMap((m) => (m.role === 'user' ? [m.content] : []))
     expect(lastAsked.at(-1)).toBe('message 10') // the message the offer was for, and never the "y"
+  })
+})
+
+// The calm mood allows no emoji and no exclamation mark, and a line printed by code must
+// not undo that for a frustrated customer.
+describe('after a calm reply', () => {
+  const CALM_GOODBYE = 'Take care.'
+  const CALM_SLOW_DOWN = 'Scout: I need a moment to catch up. Please send that again shortly.'
+
+  it('says a plain goodbye', async () => {
+    const { chat, screen } = setup(['my order is late and I am fed up'], [saysCalmly('I am sorry. It ships tomorrow.')])
+
+    await chat
+
+    expect(screen).toEqual([GREETING, 'Scout: I am sorry. It ships tomorrow.', '', CALM_GOODBYE])
+  })
+
+  it('goes back to the usual goodbye once a later reply is cheerful', async () => {
+    const { chat, screen } = setup(['my order is late', 'oh great, thanks'], [saysCalmly('I am sorry. It ships tomorrow.'), 'Glad that helps!'])
+
+    await chat
+
+    expect(screen.slice(-3)).toEqual(['Scout: Glad that helps!', '', GOODBYE])
+  })
+
+  it('asks for a moment in plain words', async () => {
+    const ten = Array.from({ length: 10 }, (_, i) => `message ${i + 1}`)
+    const { chat, screen } = setup([...ten, 'one more'], ten.map((_, i) => saysCalmly(`reply ${i + 1}`)))
+
+    await chat
+
+    expect(screen.slice(-5)).toEqual(['Scout: reply 10', '', CALM_SLOW_DOWN, '', CALM_GOODBYE])
   })
 })
 
