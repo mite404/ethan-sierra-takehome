@@ -186,12 +186,11 @@ function chat(c: Case): Promise<Run> {
   return new Promise((resolve, reject) => {
     // An interrupted app runs in a process group of its own, so the signal reaches every
     // process in it, the way Ctrl+C does.
-    // The app starts in the repo, or in a new folder that holds only the case's .env file.
-    const cwd = c.dotenv === undefined ? REPO : mkdtempSync(join(tmpdir(), 'scout-e2e-'))
-    if (c.dotenv !== undefined) writeFileSync(join(cwd, '.env'), c.dotenv)
-    // npx finds tsx only from the repo, so a case in another folder names tsx by its path.
-    const tsx = c.dotenv === undefined ? ['npx', 'tsx'] : [join(REPO, 'node_modules/.bin/tsx')]
-    const child = spawn(tsx[0], [...tsx.slice(1), join(REPO, 'src/index.ts'), '--trace'], { cwd, env: { ...process.env, ...c.env }, detached: c.interrupt !== undefined })
+    // Every case starts in a new folder that holds only its .env file, so a real .env in the
+    // repo never reaches a case. --prefix tells npx to find tsx in the repo from there.
+    const cwd = mkdtempSync(join(tmpdir(), 'scout-e2e-'))
+    writeFileSync(join(cwd, '.env'), c.dotenv ?? '')
+    const child = spawn('npx', ['--prefix', REPO, 'tsx', join(REPO, 'src/index.ts'), '--trace'], { cwd, env: { ...process.env, ...c.env }, detached: c.interrupt !== undefined })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (chunk: Buffer) => {
