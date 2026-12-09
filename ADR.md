@@ -933,7 +933,8 @@ is the reverse of the usual order, so an old `.env` wins over a newer exported k
 applies to this one key only. `.env` is not in git, so it has to be added to the pad by
 hand. An e2e case starts the app with a refused token in the environment and the real key in
 `.env`, and every e2e case now starts in a folder of its own so a real `.env` in the repo
-cannot reach it.
+cannot reach it. The lookup is one function in `src/key.ts`, and the e2e runner and the
+simulations call it too, so every command in the README runs in the pad.
 
 ## 80. A refused lookup asks for the order number, in the same words every time
 
