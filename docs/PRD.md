@@ -151,8 +151,8 @@ type Reply = {
 
 ## 6. Constraints
 
-- **No agent frameworks.** The loop is hand-written. The `openai` package is used only as
-  the HTTP client, and only its `chat.completions.create` method.
+- **No agent frameworks.** The loop is hand-written. No OpenAI package is installed, and
+  `src/openai.ts` calls Node's built-in `fetch` (ADR 37).
 - **Model:** `gpt-4.1-mini`, the only model Sierra's key lists.
 - **Runtime:** Node 22, TypeScript run by `tsx`, CommonJS.
 - **CoderPad targets:** `npm run main` starts the CLI. `npm run test` runs Jest.
