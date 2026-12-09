@@ -1028,9 +1028,11 @@ took 81 seconds against 70 here, since chats run side by side, at four times the
 Twenty cuts the other way for a rule that must hold every time: one that holds 95% of the
 time passes five runs about three times in four, and twenty about one time in three. That is
 how a slip was seen. Asked what it can do, Scout offered "deals or discounts, I can't share
-those here" in 2 of 55 chats, against 0 of 25 before the voice change. It is open. The "does
-not carry it" rule also failed correct replies such as "We don't actually carry stoves" and
-now accepts them. Only the simulation's rule changed, not Scout.
+those here" in 2 of 55 chats, against 0 of 25 before the voice change. That wording gives
+away neither the name nor the hours, so the simulation check was split: a reply that names
+Early Risers unasked always fails, and a general word about promotions or discounts is held
+to 80%. The "does not carry it" rule also failed correct replies such as "We don't actually
+carry stoves" and now accepts them. Only the simulation's rule changed, not Scout.
 
 ## 87. Search by meaning is planned in three steps, and none is built
 

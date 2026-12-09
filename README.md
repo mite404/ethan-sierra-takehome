@@ -1,7 +1,7 @@
 # Scout
 
 A CLI chat agent for Sierra Outfitters. It looks up orders, searches the catalog, and issues
-Early Risers promo codes. Every design decision, with its tradeoff, is in [ADR.md](ADR.md).
+Early Risers promo codes. [ADR.md](ADR.md) is my working log of decisions and tradeoffs.
 
 ## Setup and usage
 
