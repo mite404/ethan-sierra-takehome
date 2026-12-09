@@ -140,9 +140,10 @@ limits for this assignment.
 
 1. Trim the history. Every turn sends the whole conversation and every old tool result, so
    a long chat grows in cost and will one day pass the model's limit.
-2. Search by meaning. First a word index derived from the catalog at build time ("bag,
-   rucksack, pack" for the Backpack), which keeps the search a word match and its tests
-   offline. Then keywords plus embeddings, once wording varies more than saved words cover.
+2. Search by meaning. First add synonyms to the word index, written once from the catalog
+   and saved ("bag, rucksack, pack" for the Backpack), which keeps the search a word match
+   and its tests offline. Then keywords plus embeddings, once wording varies more than saved
+   words cover.
 3. A judge for tone, run over the simulation transcripts, with a person checking its scores.
 4. Read the `Retry-After` header on a rate limit, and tell a bad request apart from a lost
    connection in what the customer is told.
