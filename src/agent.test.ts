@@ -672,6 +672,23 @@ describe('a reply about a product nothing has looked up', () => {
       expect(requests).toHaveLength(1)
     })
   })
+
+  // Measured live on 2026-12-09: asked "how much are the skis?", 19 of 80 replies pitched the
+  // Skis, signed off, and never said there are no prices. This pitch is one of them.
+  describe('a question about what something costs', () => {
+    it('is not answered with a pitch that never says there are no prices', async () => {
+      const pitch = "Crain's Summit Pro X Skis are your go-to for smooth rides. Ready to hit the slopes with these? I'll see you at the summit!"
+      const answer = "I have no prices to share, but Crain's Summit Pro X Skis are your go-to for smooth rides."
+      const { agent, requests } = setupWithSearch(callsTool('search_products', { query: 'skis' }), says('trail_buddy', pitch), says('trail_buddy', answer))
+
+      const result = await agent.turn('how much are the skis?')
+
+      expect(result.reply).toBe(answer)
+      const told = requests[2].messages
+      expect(told[told.length - 1].content).toContain('That reply was not sent. Problem: the customer asked what something costs')
+      expect(requests).toHaveLength(3)
+    })
+  })
 })
 
 describe('a model call that fails', () => {
