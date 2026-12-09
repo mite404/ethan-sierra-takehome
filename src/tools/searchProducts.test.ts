@@ -53,7 +53,7 @@ describe('what a match holds', () => {
       ],
       pairing: null,
     })
-    expect(playNames).toEqual([])
+    expect(playNames).toEqual(['sign_off'])
   })
 
   it.each([
@@ -268,7 +268,7 @@ describe('the product the customer named', () => {
 
 describe('plays', () => {
   it('offers two picks when a browsing customer has two or more matches', () => {
-    expect(search('adventure', 'browsing').playNames).toEqual(['two_picks'])
+    expect(search('adventure', 'browsing').playNames).toEqual(['two_picks', 'sign_off'])
   })
 
   it('does not offer two picks to a customer who named what they want', () => {
@@ -279,7 +279,7 @@ describe('plays', () => {
     const { facts, plays } = search('jetpack', 'specific')
 
     expect(facts.pairing).toMatchObject({ sku: HAIRBRUSH, name: "Nat's Infinity Pro Hairbrush" })
-    expect(plays.map((p) => p.play)).toEqual(['pairs_well'])
+    expect(plays.map((p) => p.play)).toEqual(['pairs_well', 'sign_off'])
     expect(plays[0]).toMatchObject({ sell: true })
   })
 
@@ -305,9 +305,9 @@ describe('plays', () => {
     const bars = search(PROTEIN_BARS, 'specific')
 
     expect(bars.facts.matches[0].availability).toBe('selling_fast')
-    expect(bars.playNames).toEqual(['pairs_well', 'low_stock'])
+    expect(bars.playNames).toEqual(['pairs_well', 'low_stock', 'sign_off'])
     expect(bars.plays.find((p) => p.play === 'low_stock')).toMatchObject({ sell: true })
-    expect(search('lampshade', 'specific').playNames).toEqual(['low_stock'])
+    expect(search('lampshade', 'specific').playNames).toEqual(['low_stock', 'sign_off'])
   })
 
   it('does not flag low stock for a well-stocked product', () => {
@@ -321,7 +321,7 @@ describe('plays', () => {
     const browsing = search('', 'browsing', ['Food & Beverage'], tool)
 
     expect(browsing.skus).toEqual([ENERGY_DRINK, PROTEIN_BARS])
-    expect(browsing.playNames).toEqual(['two_picks'])
+    expect(browsing.playNames).toEqual(['two_picks', 'sign_off'])
     expect(search(PROTEIN_BARS, 'specific', [], tool).playNames).toContain('low_stock')
   })
 
@@ -350,10 +350,10 @@ describe('saying a selling play once per session', () => {
     const second = search('jetpack', 'specific', [], tool)
 
     expect(first.facts.pairing).toMatchObject({ sku: HAIRBRUSH })
-    expect(first.playNames).toEqual(['pairs_well'])
+    expect(first.playNames).toEqual(['pairs_well', 'sign_off'])
     expect(second.skus).toEqual([JETPACK]) // the product itself is still found
     expect(second.facts.pairing).toBeNull()
-    expect(second.playNames).toEqual([])
+    expect(second.playNames).toEqual(['sign_off'])
   })
 
   it('offers no pairing for a different product later in the session', () => {
@@ -364,21 +364,21 @@ describe('saying a selling play once per session', () => {
 
     expect(backpack.skus).toEqual([BACKPACK])
     expect(backpack.facts.pairing).toBeNull()
-    expect(backpack.playNames).toEqual([])
+    expect(backpack.playNames).toEqual(['sign_off'])
   })
 
   it('does not use up the pairing on a product that has none to offer', () => {
     const tool = createSearchProducts()
     search('lampshade', 'specific', [], tool) // shares no tag with anything
 
-    expect(search('jetpack', 'specific', [], tool).playNames).toEqual(['pairs_well'])
+    expect(search('jetpack', 'specific', [], tool).playNames).toEqual(['pairs_well', 'sign_off'])
   })
 
   it('does not use up the pairing on a browsing search, which never offers one', () => {
     const tool = createSearchProducts()
     search('jetpack', 'browsing', [], tool)
 
-    expect(search('jetpack', 'specific', [], tool).playNames).toEqual(['pairs_well'])
+    expect(search('jetpack', 'specific', [], tool).playNames).toEqual(['pairs_well', 'sign_off'])
   })
 
   it('flags low stock for a product once, and keeps reporting that it is selling fast', () => {
@@ -386,8 +386,8 @@ describe('saying a selling play once per session', () => {
     const first = search('lampshade', 'specific', [], tool)
     const second = search('lampshade', 'specific', [], tool)
 
-    expect(first.playNames).toEqual(['low_stock'])
-    expect(second.playNames).toEqual([])
+    expect(first.playNames).toEqual(['low_stock', 'sign_off'])
+    expect(second.playNames).toEqual(['sign_off'])
     expect(second.facts.matches).toMatchObject([{ sku: LAMPSHADE, availability: 'selling_fast' }])
   })
 
@@ -395,12 +395,12 @@ describe('saying a selling play once per session', () => {
     const tool = createSearchProducts()
     search('lampshade', 'specific', [], tool)
 
-    expect(search(PROTEIN_BARS, 'specific', [], tool).playNames).toEqual(['pairs_well', 'low_stock'])
+    expect(search(PROTEIN_BARS, 'specific', [], tool).playNames).toEqual(['pairs_well', 'low_stock', 'sign_off'])
   })
 
   it('starts fresh in a new session', () => {
     search('lampshade', 'specific', [], createSearchProducts())
 
-    expect(search('lampshade', 'specific', [], createSearchProducts()).playNames).toEqual(['low_stock'])
+    expect(search('lampshade', 'specific', [], createSearchProducts()).playNames).toEqual(['low_stock', 'sign_off'])
   })
 })
