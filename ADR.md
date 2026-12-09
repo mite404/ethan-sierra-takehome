@@ -898,3 +898,24 @@ rejection notes stay where they were, each beside the code that decides when it 
 Tradeoffs: nobody can read the prompt as a formatted document any more, and the docs will
 drift from the code, which the banner says. Whether the wording works was never something
 those tests could show. The simulations measure that.
+
+## 78. A named product the store does not sell gets its own play
+
+2026-12-09. Every empty search returned one play, `ask_one_question`: say nothing matched,
+then ask what they will be doing. That fits a vague search and not a customer who names a
+thing the store does not sell. Asked for a stove, a tent or a kayak, Scout said plainly that
+the store does not carry it in 15 of 30 chats, and otherwise hedged with "right now" or
+promised to find "the perfect shelter". The search already checks whether any product
+mentions the thing the customer named (entry 47), so when none does it now returns
+`not_sold`: say the store does not carry that, as a fact about what it sells and not about
+stock, ask nothing about it, then ask what else they are looking for. After the change Scout
+said so in 30 of 30. The model's browsing or specific label is not used, and a vague word or
+a tag written as the product still gets the question. A first wording of the hint ended
+"offer to show gear the store does carry". The model is never told what that is, so it
+offered sleeping bags and cookware, which the store also lacks, in 14 of 30 chats. The hint
+now says to name no product or kind of gear that a search has not returned, and that fell to
+3 of 30. Tradeoffs: the reply offers no alternative, because nothing in a catalog of ten
+products is related to a stove, and a word match cannot tell what is. A larger catalog would
+return products that carry the tags the model passed. The counts come from text patterns and
+are approximate: one reply was counted for "don't hang up your hiking boots just yet". A
+made-up item number named as the product also gets `not_sold`.
