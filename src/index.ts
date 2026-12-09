@@ -1,5 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { createInterface, type Interface } from 'node:readline'
-import { stripVTControlCharacters, styleText } from 'node:util'
+import { parseEnv, stripVTControlCharacters, styleText } from 'node:util'
 import { createAgent } from './agent'
 import { GOODBYE, runChat } from './chat'
 import { showLogo } from './logo'
@@ -14,7 +15,7 @@ import { createSearchProducts } from './tools/searchProducts'
 // This file only connects the parts: the real keyboard, screen, clock, and OpenAI client.
 // Everything with a decision in it lives in a module with tests.
 
-const MISSING_KEY = 'Scout cannot start: OPENAI_API_KEY is not set. Set it to your OpenAI API key and run again.'
+const MISSING_KEY = 'Scout cannot start: OPENAI_API_KEY is not set. Put it in a .env file in this folder and run again.'
 
 // The speakers' labels are styled only in a terminal that allows colour, so piped output
 // holds no escape codes.
@@ -112,8 +113,17 @@ function stop(reason: string): never {
   process.exit(1)
 }
 
+// The key in a .env file in the start folder, if there is one. It is read before the
+// environment because CoderPad exports its own OPENAI_API_KEY, which OpenAI refuses (ADR 79).
+function keyFromDotEnv(): string | undefined {
+  if (!existsSync('.env')) return undefined
+  // file text -> { NAME: value } -> key or undefined. These Node types call the result a
+  // plain object, so the cast names its real shape.
+  return (parseEnv(readFileSync('.env', 'utf8')) as NodeJS.Dict<string>).OPENAI_API_KEY
+}
+
 async function main() {
-  const apiKey = process.env.OPENAI_API_KEY
+  const apiKey = keyFromDotEnv() || process.env.OPENAI_API_KEY
   if (!apiKey) stop(MISSING_KEY)
 
   const trace = process.argv.includes('--trace')
