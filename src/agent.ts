@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { checkReply, priceNotAnswered, productsNotLookedUp, promotionNotAskedFor, recommendationNotSearched, signOffWithoutSearch } from './checks'
+import { parseJson } from './json'
 import { replySchema } from './prompts'
 import { newTurn, toOpenAITool } from './tool'
 
@@ -33,12 +34,6 @@ type ModelRequest = {
 type Choice = { finish_reason: string; message: { content: string | null; refusal?: string | null; tool_calls?: ToolCall[] } }
 type ModelResponse = { choices: Choice[] }
 
-// Sent to the model with a reply it must write again.
-// "in the same mood" stops the model dodging a mood's rule by picking another mood. It is
-// left out when the reply could not be read at all, because the mood may be the broken part.
-const rejectedNote = (problem: string, sameMood: boolean) =>
-  `That reply was not sent. Problem: ${problem}. Write the reply again${sameMood ? ' in the same mood' : ''} with that fixed.`
-
 // What a turn tells the CLI as it runs. `model` and `tool` come just before a slow step, for
 // the status line. The other two come after, for --trace, and carry the exact text the
 // model was sent.
@@ -51,6 +46,12 @@ type Step =
 // What one turn hands back. `mood` is null only for the apology response.
 type TurnResult = { mood: Reply['mood'] | null; reply: string }
 
+// Sent to the model with a reply it must write again.
+// "in the same mood" stops the model dodging a mood's rule by picking another mood. It is
+// left out when the reply could not be read at all, because the mood may be the broken part.
+const rejectedNote = (problem: string, sameMood: boolean) =>
+  `That reply was not sent. Problem: ${problem}. Write the reply again${sameMood ? ' in the same mood' : ''} with that fixed.`
+
 // Choice → the reply, or the problem that makes it unusable: a refusal, output cut off at
 // the token limit, text that is not JSON, or JSON that does not match the schema.
 function readReply(choice: Choice): { reply: Reply } | { problem: string } {
@@ -59,12 +60,8 @@ function readReply(choice: Choice): { reply: Reply } | { problem: string } {
   if (choice.finish_reason === 'length') return { problem: 'it was cut off before it finished, so it needs to be shorter' }
   if (content === null) return { problem: 'it was empty' }
 
-  let json: unknown
-  try {
-    json = JSON.parse(content) // string → unknown
-  } catch {
-    return { problem: 'it was not valid JSON' }
-  }
+  const json = parseJson(content) // string → unknown, or undefined
+  if (json === undefined) return { problem: 'it was not valid JSON' }
   const parsed = replySchema.safeParse(json) // unknown → Reply, or issues
   if (parsed.success) return { reply: parsed.data }
   return { problem: parsed.error.issues.map((i) => `${i.path.join('.') || 'reply'}: ${i.message}`).join('. ') }
@@ -75,16 +72,16 @@ function readReply(choice: Choice): { reply: Reply } | { problem: string } {
 // or it answers a recommendation request without a search this turn,
 // or it brings up the promotion before the customer has asked,
 // or it ignores a question about what something costs.
-// `sameMood` says whether the rewrite must keep its mood, and `mood` is the one it used, when it could be read.
+// `mood` is the one the rejected reply used, or null when it could not be read.
 function judgeReply(
   choice: Choice,
   toolResults: string[],
   asked: string,
   toolsCalled: string[],
   customerSaid: string[],
-): { reply: Reply } | { problems: string[]; sameMood: boolean; mood: Reply['mood'] | null } {
+): { reply: Reply } | { problems: string[]; mood: Reply['mood'] | null } {
   const read = readReply(choice) // Choice → reply, or the problem with it
-  if ('problem' in read) return { problems: [read.problem], sameMood: false, mood: null }
+  if ('problem' in read) return { problems: [read.problem], mood: null }
   // reply → the rules it breaks, then the products it should have searched for
   const problems = [
     ...checkReply(read.reply, toolResults),
@@ -94,7 +91,7 @@ function judgeReply(
     ...signOffWithoutSearch(read.reply.reply, toolsCalled),
     ...priceNotAnswered(asked, read.reply.reply),
   ]
-  return problems.length === 0 ? read : { problems, sameMood: true, mood: read.reply.mood }
+  return problems.length === 0 ? read : { problems, mood: read.reply.mood }
 }
 
 // The conversation and the tools still offered → one request. OpenAI rejects an empty tool
@@ -194,7 +191,7 @@ export function createAgent(options: {
         rejectedMoods.push(judged.mood)
         badReplies += 1 // the next pass asks the model once more, and says why
         const rejected = choice.message.content ?? choice.message.refusal ?? ''
-        const told = rejectedNote(judged.problems.join(', and '), judged.sameMood)
+        const told = rejectedNote(judged.problems.join(', and '), judged.mood !== null) // an unreadable reply has no mood to keep
         report({ step: 'rejected', reply: rejected, told })
         correctedAt = history.length
         correction = [

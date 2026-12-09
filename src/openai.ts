@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { createAgent } from './agent'
+import { parseJson } from './json'
 
 type Model = Parameters<typeof createAgent>[0]['model']
 type ModelResponse = Awaited<ReturnType<Model>>
@@ -32,21 +33,8 @@ const answerSchema = z.object({
 // `timedOut` marks a request the client cancelled at its time limit.
 // The message is built from the response only, so it never holds the API key.
 class OpenAIError extends Error {
-  status: number | null
-  timedOut: boolean
-  constructor(message: string, status: number | null, timedOut = false) {
+  constructor(message: string, readonly status: number | null, readonly timedOut = false) {
     super(message)
-    this.status = status
-    this.timedOut = timedOut
-  }
-}
-
-// string → unknown JSON, or undefined when the text is not JSON
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
   }
 }
 

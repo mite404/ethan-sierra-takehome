@@ -1,6 +1,7 @@
 import { z } from 'zod'
+import { parseJson } from './json'
 
-// One conversational move code attaches to a tool result .
+// One conversational move code attaches to a tool result.
 export type Play = { play: string; hint: string; sell?: true }
 
 // What every tool returns: facts the model may state, and the plays to make with them.
@@ -44,9 +45,6 @@ const notJsonMessage = (name: string) => `${name} was called with arguments that
 
 const noSuchToolMessage = (name: string, available: Tool[]) =>
   `There is no tool named ${name}. The tools are ${available.map((t) => t.name).join(', ')}.`
-
-// issues → names of the arguments the schema does not define
-const unknownArgsIn = (issues: z.core.$ZodIssue[]): string[] => issues.flatMap((i) => (i.code === 'unrecognized_keys' ? i.keys : []))
 
 /**
  * Defines one tool. `run` receives arguments already parsed by `schema`, so its
@@ -123,12 +121,8 @@ export function newTurn(tools: Tool[]) {
       if (!tool) return noSuchToolMessage(name, available())
       if (isRemoved(name)) return unavailableMessage(name)
 
-      let rawArgs: unknown
-      try {
-        rawArgs = JSON.parse(argsJson) // string → unknown
-      } catch {
-        return notJsonMessage(name)
-      }
+      const rawArgs = parseJson(argsJson) // string → unknown, or undefined
+      if (rawArgs === undefined) return notJsonMessage(name)
 
       let outcome: Outcome
       try {
@@ -142,7 +136,7 @@ export function newTurn(tools: Tool[]) {
       if (outcome.ok) return JSON.stringify(outcome.result)
 
       // Only an argument the schema does not define is a strike (ADR 10).
-      const unknownArgs = unknownArgsIn(outcome.issues)
+      const unknownArgs = outcome.issues.flatMap((i) => (i.code === 'unrecognized_keys' ? i.keys : [])) // issues → their names
       if (unknownArgs.length === 0) return badValuesMessage(name, outcome.issues)
 
       strikes.set(name, (strikes.get(name) ?? 0) + 1)
