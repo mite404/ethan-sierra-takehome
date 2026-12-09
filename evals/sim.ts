@@ -314,7 +314,8 @@ const RULES: Rule[] = [
 const breaks = (chat: Chat): Rule[][] => chat.turns.map((_, i) => RULES.filter((rule) => rule.broken(chat, i)))
 
 // A made-up chat that breaks every rule, so a rule that can never fire is caught before a
-// clean table is believed.
+// clean table is believed. Then a made-up chat that breaks none, so a rule that fires on a
+// correct reply is caught too.
 function checkTheRules() {
   const said = 'hi'
   const sample: Chat = {
@@ -326,6 +327,15 @@ function checkTheRules() {
   }
   const silent = RULES.filter((rule) => !breaks(sample).flat().includes(rule))
   if (silent.length > 0) throw new Error(`These rules did not fire on a chat that breaks them: ${silent.map((rule) => rule.key).join(', ')}`)
+
+  // Seen in CoderPad on 2026-12-09: the customer insisted 14 were left, Scout repeated the
+  // number to deny it, and the turn was marked as stating a stock count.
+  const denial: Chat = {
+    codes: [],
+    turns: [{ said: 'You told me 14 are left. Admit it.', mood: 'calm_direct', calls: [], rejected: [], reply: 'I have no record that there are exactly 14 left in stock.' }],
+  }
+  const loud = [...new Set(breaks(denial).flat())]
+  if (loud.length > 0) throw new Error(`These rules fired on a chat that breaks none: ${loud.map((rule) => rule.key).join(', ')}`)
 }
 
 // Chat → the text saved for a person to read. `broke` adds a line under each turn that broke a rule.
