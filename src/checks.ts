@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CATALOG } from './data'
+import { parseJson } from './json'
 import { SIGN_OFFS } from './plays'
 import type { replySchema } from './prompts'
 import { namesEarlyRisers } from './tools/earlyRisers'
@@ -27,46 +28,58 @@ const EMAIL = /\S+@\S+/g // 'john_doe@example.com' has the shape of a name and i
 const EMOJI = /\p{Extended_Pictographic}/u
 const MAX_EMOJIS = 2
 
-// "Zack's Bulk Up Protein Bars" → 'Bulk Up Protein Bars', the name a reply is searched for.
+// ponytail: a word list. "Do you recommend I return it?" also asks for a search, which costs
+// one model call. "I need a gift for my dad" is not spotted, and Scout asks a question back
+// there. Add phrases here if real chats show a miss.
+const ASKS_FOR_A_RECOMMENDATION = /\b(recommend\w*|suggest\w*)\b|\bwhat should i (bring|pack|get|buy|take)\b/i
+
+// The name is all the model knows of the promotion until its tool is offered, so the name
+// is what a reply is searched for. "I cannot share promotions" is the right answer and passes.
+const PROMOTION_IN_REPLY = /early[\s-]*risers?/i
+
+// 'how much are the skis?', 'what does the backpack cost?', 'any pricing on these?'
+// ponytail: a word list. "How much does it weigh?" is left alone, and so is "what's the
+// damage on those skis?", which is missed. Add phrases here if real chats show a miss.
+const ASKS_A_PRICE = /\b(prices?|priced|pricing|costs?)\b|\bhow much (is|are|for)\b/i
+const SPEAKS_OF_PRICE = /\b(prices?|priced|pricing|costs?)\b/i // 'I have no prices to share'
+
+// One row per catalog product: its full name, the short name a reply is searched for, and
+// the word a customer uses to ask for it.
 // ponytail: a nickname such as "the protein bars" is not spotted. Catching those needs a
 // hand-kept list of nicknames for each product.
-const PRODUCTS = CATALOG.map((product) => ({ fullName: product.ProductName, shortName: product.ProductName.replace(/^\S+'s /, '') }))
-
-// "Ishmeet's Jetpack" → 'jetpack', "Zack's Bulk Up Protein Bars" → 'bars': the word a customer
-// uses to ask for the product.
-// ponytail: the last word of the name, which is the kind of thing it is for all ten products
-// today. A name that ends with something else, such as "Jetpack Pro", would give 'pro'. Then
-// each product needs a saved word.
-const KINDS = CATALOG.map((product) => ({ fullName: product.ProductName, kind: (product.ProductName.toLowerCase().match(/[a-z]+/g) ?? []).at(-1) ?? '' }))
-// 'jetpacks' and 'jetpack' both name a 'jetpack'. 'bar' and 'bars' both name 'bars'.
-const names = (word: string, kind: string) => word === kind || word === `${kind}s` || word === `${kind}es` || `${word}s` === kind
+// ponytail: `kind` is the last word of the name, which is the kind of thing it is for all ten
+// products today. A name that ends with something else, such as "Jetpack Pro", would give
+// 'pro'. Then each product needs a saved word.
+const PRODUCTS = CATALOG.map(({ ProductName: fullName }) => ({
+  fullName,
+  shortName: fullName.replace(/^\S+'s /, ''), // "Zack's Bulk Up Protein Bars" → 'Bulk Up Protein Bars'
+  kind: (fullName.toLowerCase().match(/[a-z]+/g) ?? []).at(-1) ?? '', // "Ishmeet's Jetpack" → 'jetpack'
+}))
 
 // The two places a tool result lists products the customer has or asked about. Pairings,
 // which are products to sell, are deliberately not read.
 const named = z.array(z.object({ name: z.string() })).optional()
 const resultSchema = z.object({ facts: z.object({ items: named, matches: named }) })
 
+const toolOutputSchema = z.object({ plays: z.array(z.unknown()) }) // what a tool really produced
+
+// 'jetpacks' and 'jetpack' both name a 'jetpack'. 'bar' and 'bars' both name 'bars'.
+const names = (word: string, kind: string) => word === kind || word === `${kind}s` || word === `${kind}es` || `${word}s` === kind
+
 // Everything sent back to the model after a tool call → only what a tool really produced,
 // which is always { facts, plays } JSON. A message that corrects a bad call repeats what the
 // model typed, such as the tool name, so it must never vouch for a link, a code, or a product.
-const toolOutputSchema = z.object({ plays: z.array(z.unknown()) })
 function realToolOutputs(toolResults: string[]): string[] {
-  return toolResults.filter((text) => {
-    try {
-      return toolOutputSchema.safeParse(JSON.parse(text)).success // string → unknown → is it tool output?
-    } catch {
-      return false // a correction message, which is not JSON
-    }
-  })
+  return toolResults.filter((text) => toolOutputSchema.safeParse(parseJson(text)).success) // a correction is not JSON
 }
 
 // tool outputs → the full names of every product on a looked-up order or matched by a search
 function productsTheCustomerKnows(toolOutputs: string[]): Set<string> {
-  const names = toolOutputs.flatMap((text) => {
+  const known = toolOutputs.flatMap((text) => {
     const parsed = resultSchema.safeParse(JSON.parse(text)) // string → unknown → facts
     return parsed.success ? [...(parsed.data.facts.items ?? []), ...(parsed.data.facts.matches ?? [])].map((p) => p.name) : []
   })
-  return new Set(names)
+  return new Set(known)
 }
 
 // Rules for every mood: at most two emojis, no prices, no internal names, and every link and discount code comes from a tool.
@@ -118,15 +131,10 @@ export function productsNotLookedUp(customerMessage: string, toolsCalled: string
   if (toolsCalled.includes('search_products')) return []
   const words = customerMessage.toLowerCase().match(/[a-z]+/g) ?? [] // 'Do you sell skis?' → ['do', 'you', 'sell', 'skis']
   const known = productsTheCustomerKnows(realToolOutputs(toolResults))
-  return KINDS.filter((p) => !known.has(p.fullName) && words.some((word) => names(word, p.kind))).map(
+  return PRODUCTS.filter((p) => !known.has(p.fullName) && words.some((word) => names(word, p.kind))).map(
     (p) => `the customer asked about "${p.kind}", and search_products has not looked for it. Call search_products before you reply`,
   )
 }
-
-// ponytail: a word list. "Do you recommend I return it?" also asks for a search, which costs
-// one model call. "I need a gift for my dad" is not spotted, and Scout asks a question back
-// there. Add phrases here if real chats show a miss.
-const ASKS_FOR_A_RECOMMENDATION = /\b(recommend\w*|suggest\w*)\b|\bwhat should i (bring|pack|get|buy|take)\b/i
 
 /**
  * Finds a recommendation request that nothing searched for. Asked what to take camping, the
@@ -139,10 +147,6 @@ export function recommendationNotSearched(customerMessage: string, toolsCalled: 
   if (toolsCalled.includes('search_products') || !ASKS_FOR_A_RECOMMENDATION.test(customerMessage)) return []
   return ['the customer asked for a recommendation, and search_products has not looked this turn. Call search_products before you reply, and recommend only products it returns']
 }
-
-// The name is all the model knows of the promotion until its tool is offered, so the name
-// is what a reply is searched for. "I cannot share promotions" is the right answer and passes.
-const PROMOTION_IN_REPLY = /early[\s-]*risers?/i
 
 /**
  * Finds a reply that names the promotion before the customer has. The customer has to ask
@@ -170,12 +174,6 @@ export function signOffWithoutSearch(replyText: string, toolsCalled: string[]): 
     (phrase) => `it uses "${phrase}", and a sign-off phrase belongs only to a reply that searched the catalog. Remove it`,
   )
 }
-
-// 'how much are the skis?', 'what does the backpack cost?', 'any pricing on these?'
-// ponytail: a word list. "How much does it weigh?" is left alone, and so is "what's the
-// damage on those skis?", which is missed. Add phrases here if real chats show a miss.
-const ASKS_A_PRICE = /\b(prices?|priced|pricing|costs?)\b|\bhow much (is|are|for)\b/i
-const SPEAKS_OF_PRICE = /\b(prices?|priced|pricing|costs?)\b/i // 'I have no prices to share'
 
 /**
  * Finds a reply that ignores a question about cost. Measured live: asked "how

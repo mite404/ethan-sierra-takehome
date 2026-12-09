@@ -14,11 +14,14 @@ type OrderFacts = {
   pairings: ProductRef[]
 }
 
-// One row of a trigger table: when the facts match, attach the play.
-type OrderRule = { when: (facts: OrderFacts) => boolean; attach: Play }
+// What the search rules look at. The tool works these out, including what it has already said this session.
+type SearchSignals = { intent: 'browsing' | 'specific'; matchCount: number; namesUnsold: boolean; hasPairing: boolean; hasNewLowStock: boolean; calm: boolean }
+
+// One row of a trigger table: when what it is shown matches, attach the play.
+type Rule<T> = { when: (shown: T) => boolean; attach: Play }
 
 // The order of the rows is the order plays are returned in.
-const ORDER_RULES: OrderRule[] = [
+const ORDER_RULES: Rule<OrderFacts>[] = [
   {
     when: () => true, // every verified order: this one is about layout, not content
     attach: {
@@ -59,15 +62,6 @@ const ORDER_RULES: OrderRule[] = [
   },
 ]
 
-/**
- * The play for a lookup made with an email the customer never typed. It is not a refusal:
- * the model made the email up, so the customer keeps all their attempts.
- */
-export const emailNotTyped = (email: string): Play => ({
-  play: 'copy_the_email',
-  hint: `The customer did not type ${email}, so nothing was looked up. Call lookup_order again with the email copied from their message, character for character.`,
-})
-
 /** The plays a refused order lookup can return. A refusal carries no facts. */
 export const REFUSAL_PLAYS = {
   recheck_details: {
@@ -100,24 +94,6 @@ export const EARLY_RISERS_PLAYS = {
   },
 } satisfies Record<string, Play>
 
-/** The plays for one verified order, in the order of the rules above. */
-export function orderPlays(facts: OrderFacts): Play[] {
-  return ORDER_RULES.filter((rule) => rule.when(facts)).map((rule) => rule.attach) // OrderFacts → Play[]
-}
-
-/**
- * Picks in-stock catalog products that share the most tags with `items`.
- * A product needs at least one shared tag; ties keep catalog order.
- */
-export function pairingsFor(items: Product[], limit: number): Product[] {
-  const tags = new Set(items.flatMap((p) => p.Tags)) // Product[] → Set<tag>
-  const score = (p: Product) => p.Tags.filter((t) => tags.has(t)).length // Product → shared tag count
-
-  return CATALOG.filter((p) => !items.includes(p) && p.Inventory > 0 && score(p) >= 1)
-    .sort((a, b) => score(b) - score(a)) // stable sort, so ties keep catalog order
-    .slice(0, limit)
-}
-
 // Flavours: how Scout talks about one product, picked from its tags.
 // Buckets are checked in this order and the first match wins.
 const FLAVOURS: { flavour: string; tags: string[] }[] = [
@@ -130,28 +106,10 @@ const FLAVOURS: { flavour: string; tags: string[] }[] = [
 
 const SELLING_FAST_AT_OR_BELOW = 25
 
-/**
- * What a search says about a product's stock. The count itself is the store's business and is
- * never sent to the model, which then cannot repeat it to a customer.
- */
-export function availabilityOf(inventory: number): 'out_of_stock' | 'selling_fast' | 'available' {
-  if (inventory <= 0) return 'out_of_stock'
-  return inventory <= SELLING_FAST_AT_OR_BELOW ? 'selling_fast' : 'available' // 14 → 'selling_fast', 26 → 'available'
-}
-
-/** The flavour for a product's tags, or undefined when no tag sets one. */
-export function flavourFor(tags: string[]): string | undefined {
-  return FLAVOURS.find((bucket) => bucket.tags.some((t) => tags.includes(t)))?.flavour // tags → flavour
-}
-
 /** The phrases Scout may sign off with. They belong to a reply that searched the catalog. */
 export const SIGN_OFFS = ['Onward into the unknown!', "I'll see you at the summit!", 'Send it!']
 
-// What the search rules look at. The tool works these out, including what it has already said this session.
-type SearchSignals = { intent: 'browsing' | 'specific'; matchCount: number; namesUnsold: boolean; hasPairing: boolean; hasNewLowStock: boolean; calm: boolean }
-type SearchRule = { when: (s: SearchSignals) => boolean; attach: Play }
-
-const SEARCH_RULES: SearchRule[] = [
+const SEARCH_RULES: Rule<SearchSignals>[] = [
   {
     when: (s) => s.intent === 'browsing' && s.matchCount >= 2,
     attach: { play: 'two_picks', hint: 'Offer the top two, one line each, then ask which fits.' },
@@ -192,7 +150,48 @@ const SEARCH_RULES: SearchRule[] = [
   },
 ]
 
+/**
+ * The play for a lookup made with an email the customer never typed. It is not a refusal:
+ * the model made the email up, so the customer keeps all their attempts.
+ */
+export const emailNotTyped = (email: string): Play => ({
+  play: 'copy_the_email',
+  hint: `The customer did not type ${email}, so nothing was looked up. Call lookup_order again with the email copied from their message, character for character.`,
+})
+
+/** The plays for one verified order, in the order of the rules above. */
+export function orderPlays(facts: OrderFacts): Play[] {
+  return ORDER_RULES.filter((rule) => rule.when(facts)).map((rule) => rule.attach) // OrderFacts → Play[]
+}
+
 /** The plays for one product search, in the order of the rules above. */
 export function searchPlays(signals: SearchSignals): Play[] {
   return SEARCH_RULES.filter((rule) => rule.when(signals)).map((rule) => rule.attach) // SearchSignals → Play[]
+}
+
+/**
+ * Picks in-stock catalog products that share the most tags with `items`.
+ * A product needs at least one shared tag; ties keep catalog order.
+ */
+export function pairingsFor(items: Product[], limit: number): Product[] {
+  const tags = new Set(items.flatMap((p) => p.Tags)) // Product[] → Set<tag>
+  const score = (p: Product) => p.Tags.filter((t) => tags.has(t)).length // Product → shared tag count
+
+  return CATALOG.filter((p) => !items.includes(p) && p.Inventory > 0 && score(p) >= 1)
+    .sort((a, b) => score(b) - score(a)) // stable sort, so ties keep catalog order
+    .slice(0, limit)
+}
+
+/**
+ * What a search says about a product's stock. The count itself is the store's business and is
+ * never sent to the model, which then cannot repeat it to a customer.
+ */
+export function availabilityOf(inventory: number): 'out_of_stock' | 'selling_fast' | 'available' {
+  if (inventory <= 0) return 'out_of_stock'
+  return inventory <= SELLING_FAST_AT_OR_BELOW ? 'selling_fast' : 'available' // 14 → 'selling_fast', 26 → 'available'
+}
+
+/** The flavour for a product's tags, or undefined when no tag sets one. */
+export function flavourFor(tags: string[]): string | undefined {
+  return FLAVOURS.find((bucket) => bucket.tags.some((t) => tags.includes(t)))?.flavour // tags → flavour
 }
