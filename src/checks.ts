@@ -24,6 +24,7 @@ const SKU_SHAPED = /^SO[A-Z]{2}\d{3}$/ // 'SOBP001': an item number, real or not
 const INTERNAL_NAME = /\b[a-z]+(?:_[a-z]+)+\b/g
 const EMAIL = /\S+@\S+/g // 'john_doe@example.com' has the shape of a name and is not one
 const EMOJI = /\p{Extended_Pictographic}/u
+const MAX_EMOJIS = 2
 
 // "Zack's Bulk Up Protein Bars" → 'Bulk Up Protein Bars', the name a reply is searched for.
 // ponytail: a nickname such as "the protein bars" is not spotted. Catching those needs a
@@ -67,7 +68,7 @@ function productsTheCustomerKnows(toolOutputs: string[]): Set<string> {
   return new Set(names)
 }
 
-// Rules for every mood: no prices, no internal names, and every link and discount code comes from a tool.
+// Rules for every mood: at most two emojis, no prices, no internal names, and every link and discount code comes from a tool.
 function anyMoodProblems(text: string, toolResults: string[]): string[] {
   const fromATool = (value: string) => toolResults.some((result) => result.includes(value))
   const links = (text.match(LINK) ?? []).map((link) => link.replace(AFTER_LINK, ''))
@@ -78,7 +79,11 @@ function anyMoodProblems(text: string, toolResults: string[]): string[] {
 
   const internal = [...new Set(text.replace(LINK, ' ').replace(EMAIL, ' ').match(INTERNAL_NAME))] // each name once
 
+  // '🧗‍♀️' is several characters joined into one drawn emoji, so count what is drawn.
+  const emojis = [...new Intl.Segmenter().segment(text)].filter((s) => EMOJI.test(s.segment)).length // string → number
+
   return [
+    ...(emojis > MAX_EMOJIS ? [`it contains ${emojis} emojis, and a reply may hold at most two. Keep the two that fit best and remove the rest`] : []),
     ...(PRICE.test(text) ? ['it holds a dollar amount, and the catalog has no prices. Say you have no prices to share, and leave out every amount, including one the customer typed'] : []),
     ...(internal.length > 0 ? [`it shows ${internal.join(', ')}, which the customer should never see: that is a name used inside this app. Say what you can do in plain words, such as "look up an order" or "search our catalog"`] : []),
     ...links.filter((link) => !fromATool(link)).map((link) => `it contains a link no tool returned: ${link}`),
