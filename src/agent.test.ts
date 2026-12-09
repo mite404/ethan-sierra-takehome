@@ -638,6 +638,40 @@ describe('a reply about a product nothing has looked up', () => {
       expect(requests).toHaveLength(3)
     })
   })
+
+  // Measured live on 2026-12-09 over 90 replies: about 1 in 3 ended on one of these phrases,
+  // whatever the customer had asked. They now belong to a catalog search and nowhere else.
+  describe('a sign-off phrase', () => {
+    it.each(['Onward into the unknown!', "I'll see you at the summit!", 'Send it!'])('is not sent when nothing searched the catalog this turn: %j', async (phrase) => {
+      const { agent, requests } = setupWithSearch(says('trail_buddy', `Happy to help. ${phrase}`), says('trail_buddy', 'Happy to help.'))
+
+      const result = await agent.turn('thanks for that')
+
+      expect(result.reply).toBe('Happy to help.')
+      const told = requests[1].messages
+      expect(told[told.length - 1].content).toContain(`That reply was not sent. Problem: it uses "${phrase}"`)
+      expect(requests).toHaveLength(2)
+    })
+
+    it('is sent when search_products ran this turn', async () => {
+      const { agent, requests } = setupWithSearch(callsTool('search_products', { query: 'jetpack' }), says('trail_buddy', "Yes, we have Ishmeet's Jetpack. Onward into the unknown!"))
+
+      const result = await agent.turn('do you have a jetpack?')
+
+      expect(result.reply).toBe("Yes, we have Ishmeet's Jetpack. Onward into the unknown!")
+      expect(requests).toHaveLength(2)
+    })
+
+    // "send it again" is plain English, and Scout says it when an order number does not match.
+    it('leaves the same words alone when they are not the phrase', async () => {
+      const { agent, requests } = setupWithSearch(says('patient_guide', 'Could you double-check the order number and send it again?'))
+
+      const result = await agent.turn('where is my order?')
+
+      expect(result.reply).toBe('Could you double-check the order number and send it again?')
+      expect(requests).toHaveLength(1)
+    })
+  })
 })
 
 describe('a model call that fails', () => {
