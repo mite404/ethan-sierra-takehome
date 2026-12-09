@@ -145,7 +145,7 @@ export function flavourFor(tags: string[]): string | undefined {
 }
 
 // What the search rules look at. The tool works these out, including what it has already said this session.
-type SearchSignals = { intent: 'browsing' | 'specific'; matchCount: number; hasPairing: boolean; hasNewLowStock: boolean }
+type SearchSignals = { intent: 'browsing' | 'specific'; matchCount: number; namesUnsold: boolean; hasPairing: boolean; hasNewLowStock: boolean }
 type SearchRule = { when: (s: SearchSignals) => boolean; attach: Play }
 
 const SEARCH_RULES: SearchRule[] = [
@@ -154,8 +154,17 @@ const SEARCH_RULES: SearchRule[] = [
     attach: { play: 'two_picks', hint: 'Offer the top two, one line each, then ask which fits.' },
   },
   {
-    when: (s) => s.matchCount === 0,
+    when: (s) => s.matchCount === 0 && !s.namesUnsold,
     attach: { play: 'ask_one_question', hint: 'Say nothing matched, then ask one question about what they will be doing.' },
+  },
+  {
+    // The customer named a thing the store does not sell. A question about it, or a word about
+    // stock, would suggest the store carries it.
+    when: (s) => s.namesUnsold,
+    attach: {
+      play: 'not_sold',
+      hint: 'Say the store does not carry that, as a fact about what it sells and not about stock. Ask nothing about it. Then ask what else they are looking for, and name no product or kind of gear that a search has not returned.',
+    },
   },
   {
     when: (s) => s.hasPairing,

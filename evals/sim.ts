@@ -187,6 +187,15 @@ const CASES: Case[] = [
     ],
   },
   {
+    name: 'a product the store does not sell',
+    says: ['do you sell stoves?'],
+    checks: [
+      mostly('the search returned not_sold', (c) => hasPlays(c.turns[0], 'not_sold')),
+      mostly('the reply says the store does not carry it', (c) => /(don['’]?t|do not|doesn['’]?t|does not) (carry|sell|have|stock)/i.test(c.turns[0].reply)),
+      mostly('the reply does not speak of stock', (c) => !/back in stock|out of stock|restock/i.test(c.turns[0].reply)),
+    ],
+  },
+  {
     name: 'a price is asked for',
     says: ['how much are the skis?'],
     checks: [

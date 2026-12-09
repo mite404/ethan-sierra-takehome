@@ -58,6 +58,14 @@ const withJoinedPairs = (query: string) => {
   return [...tokens, ...tokens.slice(1).map((token, i) => tokens[i] + token)].join(' ')
 }
 
+// Did the customer name a thing no product mentions? 'stove' → true, 'jet pack' → false, and
+// '' or a vague word such as 'gadgets' → false, because it names nothing.
+const namesUnsold = (product: string) => {
+  const words = [...wordsIn(withJoinedPairs(product))]
+  const skus: string[] = product.toUpperCase().match(/[A-Z0-9]+/g) ?? []
+  return words.length > 0 && !INDEX.some(({ product: p, words: indexed }) => words.some((w) => indexed.has(w)) || skus.includes(p.SKU))
+}
+
 // (query, tags) → the best matches: most query hits first, then tagged products, then catalog order.
 // A product matches when the query hits it or it carries one of the tags. The model guesses
 // the tags from the customer's words, so a tag can add a product or move it up, and it
@@ -74,8 +82,7 @@ const withJoinedPairs = (query: string) => {
 function rankProducts(query: string, product: string, tags: string[], tagsMayAnswer: boolean): Product[] {
   const productWords = [...wordsIn(withJoinedPairs(product))]
   const productSkus: string[] = product.toUpperCase().match(/[A-Z0-9]+/g) ?? []
-  const sold = INDEX.some(({ product: p, words }) => productWords.some((w) => words.has(w)) || productSkus.includes(p.SKU))
-  if (productWords.length > 0 && !sold) return []
+  if (namesUnsold(product)) return []
 
   // The product's words rank too, so the product the customer named comes first.
   const queryWords = [...new Set([...wordsIn(withJoinedPairs(query)), ...productWords])]
@@ -93,6 +100,14 @@ function rankProducts(query: string, product: string, tags: string[], tagsMayAns
     .sort((a, b) => b.hits - a.hits || Number(b.tagged) - Number(a.tagged)) // stable sort, so ties keep catalog order
     .slice(0, MAX_MATCHES)
     .map(({ product }) => product)
+}
+
+// The model sometimes writes a tag such as "Food & Beverage" as the product. A tag is a shelf,
+// not a thing to buy, so it is read as a tag and no product is checked against the catalog.
+// ('Food & Beverage', []) → { named: '', tags: ['Food & Beverage'] }
+function readProduct(product: string, tags: string[]): { named: string; tags: string[] } {
+  const tagAsProduct = CATALOG_TAGS.find((tag) => tag.toLowerCase() === product.trim().toLowerCase())
+  return tagAsProduct ? { named: '', tags: [...tags, tagAsProduct] } : { named: product, tags }
 }
 
 /**
@@ -122,12 +137,10 @@ export function createSearchProducts() {
         .enum(['browsing', 'specific'])
         .describe('"browsing" when the customer is unsure or exploring; "specific" when they named a product or a clear need.'),
     }),
-    run: ({ query, product, tags, intent }, calm) => {
-      // The model sometimes writes a tag such as "Food & Beverage" as the product. A tag is a shelf,
-      // not a thing to buy, so it is read as a tag and no product is checked against the catalog.
-      const tagAsProduct = CATALOG_TAGS.find((tag) => tag.toLowerCase() === product.trim().toLowerCase())
+    run: ({ query, product, tags: passedTags, intent }, calm) => {
+      const { named, tags } = readProduct(product, passedTags) // the product to check against the catalog
       const tagsMayAnswer = intent === 'browsing' && product.trim() === '' // exploring, with nothing named to deny
-      const matches = tagAsProduct ? rankProducts(query, '', [...tags, tagAsProduct], tagsMayAnswer) : rankProducts(query, product, tags, tagsMayAnswer)
+      const matches = rankProducts(query, named, tags, tagsMayAnswer)
 
       // Nothing is sold to a customer the model has called frustrated this turn: no pairing
       // and no low-stock nudge. The matches still answer their question.
@@ -146,7 +159,7 @@ export function createSearchProducts() {
 
       return {
         facts: { intent, matches: matches.map(toMatch), pairing: pairing ? toMatch(pairing) : null },
-        plays: searchPlays({ intent, matchCount: matches.length, hasPairing: pairing !== null, hasNewLowStock: newLowStock.length > 0 }),
+        plays: searchPlays({ intent, matchCount: matches.length, namesUnsold: namesUnsold(named), hasPairing: pairing !== null, hasNewLowStock: newLowStock.length > 0 }),
       }
     },
   })
