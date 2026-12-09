@@ -40,6 +40,21 @@ describe('a reply that breaks no rule', () => {
   })
 })
 
+describe('any mood: at most two emojis', () => {
+  it('rejects a third emoji', () => {
+    expect(problems('trail_buddy', 'Your order is delivered! 🏔️ 🥾 ⛺️')).toEqual([expect.stringMatching(/3 emojis/)])
+  })
+
+  it('allows two', () => {
+    expect(problems('trail_buddy', 'Your order is delivered! 🏔️ 🥾')).toEqual([])
+  })
+
+  // 🧗‍♀️ is drawn as one emoji and stored as a climber joined to a female sign.
+  it('counts an emoji built from several joined parts once', () => {
+    expect(problems('trail_buddy', 'Your order is delivered! 🧗‍♀️ 🏔️')).toEqual([])
+  })
+})
+
 describe('any mood: no prices', () => {
   it.each(['That pack is $49.99.', 'It runs about $50', 'Only $ 5 more.'])('rejects a dollar amount: %j', (reply) => {
     expect(problems('trail_buddy', reply)).toEqual([expect.stringMatching(/price/i)])
