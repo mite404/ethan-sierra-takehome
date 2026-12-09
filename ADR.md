@@ -503,7 +503,8 @@ order number spends an attempt to find out. While the tool is held back the mode
 note saying why and what to do, and the note is never kept in the conversation. Without the
 note the model called `search_products` with "order status" in 26 of 40 runs. With it, 0 of
 40. The note says to answer anything else as usual, because a first wording made Scout ask
-for an email in reply to "hi there".
+for an email in reply to "hi there". The note's position in the request is decided in ADR
+81.
 
 ## 51. One report from the loop feeds both the status line and the trace
 
