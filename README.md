@@ -50,7 +50,8 @@ customer line
   the model can fix it.
 - **Each feature is one tool** in `src/tools/`. A tool enforces its own rule in code. The
   order lookup needs the email and order number to match, and the promo tool reads the
-  clock. The model cannot talk its way past either, because it never holds the data.
+  clock. The promo tool is not handed to the model until the customer has typed "Early
+  Risers". The model cannot talk its way past either, because it never holds the data.
 - **A bad tool call goes back to the model and never crashes the turn.** Each tool's
   arguments are one zod schema, which is also the JSON Schema sent to OpenAI. A call that
   breaks it returns what to correct. An argument the model invented is a strike, and
@@ -128,7 +129,7 @@ person or a model as judge.
 writes `query`, `tags`, and `product`, the one thing they want to buy. `namesUnsold()` in
 `src/tools/searchProducts.ts` then checks the catalog. When no product mentions that
 `product`, the search returns nothing and Scout asks a question. So "a stove for the trail"
-does not return the Hairbrush because it is tagged Trail (ADR 47).
+does not return the Hairbrush because it is tagged "Trail".
 
 Known limit: a synonym misses. No product's name, description, or tags hold the word "bag",
 so "a bag for hiking" can miss the Backpack. I would rather have the agent say "nothing
