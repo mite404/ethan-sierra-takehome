@@ -1062,3 +1062,16 @@ sells. Third, keywords plus embeddings, once wording varies more than saved word
 with the model's `product` as the gate. Embeddings alone always return a nearest product, so
 they need a cut-off score measured on labelled questions, and they were off limits in this
 exercise.
+
+## 88. A price question must be answered, checked in code
+
+2026-12-09. The sign-off play (entry 84) had a cost that the 20-run numbers hid. Asked "how
+much are the skis?", Scout said it has no prices in 58 of 60 chats before the play and 61 of
+80 after it. Every miss was a pitch for the Skis with a sign-off and no word on price. No
+reply held a dollar amount in either case, so this was a conversation fault and not a safety
+one. The fix is a rule in code, like the other reply checks. `priceNotAnswered` in
+`src/checks.ts` rejects a reply when the customer asked about cost and the reply never
+speaks of price, and the note tells the model why. After it, 79 of 80 chats say there are no
+prices, about 1 price question in 6 needs a rewrite, and 1 of 80 ended in the apology after
+two rejections in a row. It is a word list. "How much does it weigh?" is left alone, and
+"what's the damage?" is missed. The simulation bar for this check stays at 60% (entry 72).
