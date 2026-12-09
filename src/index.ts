@@ -1,7 +1,7 @@
 import { createInterface, type Interface } from 'node:readline'
 import { stripVTControlCharacters, styleText } from 'node:util'
 import { createAgent } from './agent'
-import { GOODBYE, runChat } from './chat'
+import { goodbye, runChat } from './chat'
 import { readApiKey } from './key'
 import { showLogo } from './logo'
 import { createOpenAIModel } from './openai'
@@ -159,7 +159,7 @@ async function main() {
   typing.once('close', () => {
     if (!thinking) return
     showStatus(null)
-    console.log(GOODBYE)
+    console.log(goodbye())
     process.exit(0)
   })
   // prompt → the next line typed at the keyboard, or null on Ctrl+C or Ctrl+D

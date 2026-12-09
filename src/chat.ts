@@ -4,7 +4,7 @@ import type { Session } from './session'
 // Fixed text, printed by code and never written by the model. The promo is left out on
 // purpose: Scout does not bring it up unasked.
 const GREETING = "Scout here, from Sierra Outfitters. 🏔️ Ask me about an order or our gear. Type 'quit' when you're done."
-export const GOODBYE = 'Happy trails!'
+const GOODBYES = ['Happy trails! 🌲', 'Send it! ⛰️']
 const PROMPT = 'You: '
 const THINKING = 'thinking...' // the status during a model call. A tool call shows the tool's own phrase.
 // Plain on purpose, and never holds the cause: that goes to the log.
@@ -14,7 +14,7 @@ const MAX_MESSAGE_LENGTH = 2000
 // At most this many messages reach the model in any stretch of this long. More are asked to wait.
 const MAX_MESSAGES = 10
 const WINDOW_MS = 30_000
-const SLOW_DOWN = "Scout: Whoa, you're outpacing me on this trail! Give me a moment to catch my breath, then send that again."
+const SLOW_DOWN = 'Scout: My forearms are absolutely pumped! 🥵... Give me a moment to recuperate, then send that again.'
 const TOO_LONG = 'Scout: That one is too long for me to read. Could you send it again in 2,000 characters or fewer?'
 
 // A rejected API key fails the same way on every message, so the chat cannot carry on.
@@ -38,6 +38,12 @@ function refusalFor(message: string, recent: number[]): string | null {
 }
 
 /**
+ * Picks the line Scout leaves on. Each of the two goodbyes gets half of the draws.
+ * @param random The draw, from 0 up to and not including 1. The real dice unless a test passes its own.
+ */
+export const goodbye = (random: () => number = Math.random): string => GOODBYES[Math.floor(random() * GOODBYES.length)]
+
+/**
  * Runs one chat from the greeting to the goodbye: asks for a line, hands it to Scout, prints
  * the reply, and repeats. It ends when the customer types `quit` or closes the input, or
  * when a tool closes the session. Then Scout's reply has said why, so no goodbye follows.
@@ -56,6 +62,7 @@ function refusalFor(message: string, recent: number[]): string | null {
  * and every trace line.
  * @param options.now The clock for counting messages, in milliseconds. The real clock unless
  * a test passes its own.
+ * @param options.random The draw that picks the goodbye. The real dice unless a test passes its own.
  * @param options.trace Also logs what happened inside each turn: every tool call with its
  * result, every rejected reply with what the model was told, and the mood of the reply.
  * When the chat ends it logs every promo code the session issued.
@@ -69,6 +76,7 @@ export async function runChat(options: {
   showStatus: (text: string | null) => void
   log: (line: string) => void
   now?: () => number
+  random?: () => number
   trace?: boolean
 }): Promise<void> {
   const { now = Date.now } = options
@@ -130,6 +138,6 @@ export async function runChat(options: {
     if (!(await answered(toSend))) offered = toSend
     if (options.session.closed) break
   }
-  if (!options.session.closed) options.print(GOODBYE) // a tool that closed the chat has had Scout say why
+  if (!options.session.closed) options.print(goodbye(options.random)) // a tool that closed the chat has had Scout say why
   trace(`issued codes: ${JSON.stringify(options.session.issuedCodes)}`)
 }
