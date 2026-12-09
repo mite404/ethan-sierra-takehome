@@ -47,9 +47,9 @@ customer line
 - **A tool returns facts and plays.** Facts are what is true. Plays are conversation moves
   that code chose from the facts, such as "offer two picks" or "this pairs well". The model
   writes the words.
-- **Every reply is checked before it is sent**: no prices, no links or codes a tool did not
-  return, no internal names, and nothing sold to a frustrated customer. A rejected reply
-  goes back with the reason, so the model can fix it.
+- **Every reply is checked before it is sent**: no prices, no links or codes a tool did not return,
+  no internal names, and no recommended pairing is offered to a frustrated customer. A rejected
+  reply goes back with the reason, so the model can fix it.
 - **No framework or SDK.** `src/openai.ts` is one `fetch` call with retries and a time limit.
 
 | Where | What |
