@@ -988,3 +988,77 @@ guesses the real number and gets a wrong "yes, 14 left" is not flagged, and catc
 needs a judge that reads meaning. No run has shown Scout agree with a typed count. After the
 change the adversary run reported that session clean, and explore, the scripted simulations
 (58 of 58) and e2e passed.
+
+## 83. A reply holds at most two emojis
+
+2026-12-09. The voice rule now names eight outdoors emojis instead of one, so a code check
+caps a reply at two, in any mood. `Intl.Segmenter` counts an emoji as it is drawn, because a
+climber with a gender sign is stored as several joined characters and would count twice. The
+type checker needed the ES2022 library added to `tsconfig.json` for it. Fixed lines printed
+by code never pass through the reply checks and are exempt. Tradeoff: in 360 simulated
+replies none held more than two, so the rule is a guard that has not yet fired.
+
+## 84. Sign-off phrases come only with a catalog search
+
+2026-12-09. The voice rule listed "Onward into the unknown!", "I'll see you at the summit!"
+and "Send it!", and the model saw them on every turn. Over 20 runs of each scripted
+simulation, 91 of 239 replies that had searched nothing ended on one, and so did 2 of 36
+calm replies. The phrases moved out of the system prompt into a `sign_off` play that
+`search_products` attaches when it finds a product, and a reply check sends back any reply
+that uses one when no search ran that turn. After: 0 of 236 without a search, 55 of 124 with
+one, and 0 of 40 calm replies. The first version made things worse, and the 20-run suite
+caught it. An angry customer's search carried the cheerful play, 7 of 20 chats ended in the
+apology response, and 8 of 20 got the calm mood. Code now leaves the play out once a reply
+that turn was calm, and the hint opens with the frustrated case, for a search that runs
+before any reply. The calm mood then held in 20 of 20, up from 16 of 20 before any of this.
+A fourth phrase about climbing shoes and chalk was tried and dropped, because it ended 31 of
+90 replies. Tradeoffs: the check knows the three exact phrases only, an order lookup never
+shows the brief's phrase, that phrase is used 21 times against 25 for the summit one, and
+the hint's "the question comes last" held in 30 of 53 replies, so it is a nudge and not a
+rule.
+
+## 85. Fixed lines carry the voice, and go plain after a calm reply
+
+2026-12-09. Code prints the goodbye and the slow-down line, and no model is involved. The
+goodbye is now one of two lines, "Happy trails! 🌲" or "Send it! ⛰️", picked by a draw. The
+chat takes the draw as an input, as it already takes its clock, so tests fix it and the app
+passes `Math.random`. The slow-down line is a climber's: "My forearms are absolutely
+pumped!". Both would undo the calm mood, which allows no emoji and no exclamation mark, so
+the chat remembers whether Scout's latest reply was calm and then prints "Take care." and a
+plain request to wait. The apology response keeps its plain wording for the same reason,
+since it can follow a frustrated customer. A fixed in-transit sentence was measured,
+appeared in 5 of 5 replies, and was dropped, because 18 of 20 angry customers were also told
+their order was "coming 'round the mountain". Tradeoffs: Ctrl+D pressed while Scout is still
+thinking prints a drawn goodbye whatever the mood, and a non-climber can read "pumped" as
+"excited".
+
+## 86. Five simulation runs is a smoke test, and twenty is the measurement
+
+2026-12-09. A quality rule passes at 0.8 of its runs, which is 4 of 5. A reply that is right
+nine times in ten still fails that about one run in twelve, and "the store does not carry
+it" did: 3 of 5, then 19 of 20. Five stays the default, and `npm run sim -- 20` is the run
+to trust. It took 81 seconds against 70 here, since chats run side by side, at four times
+the API calls. Twenty cuts the other way for a rule that must hold every time: one that
+holds 95% of the time passes five runs about three times in four, and twenty about one time
+in three. That is how a slip was seen. Asked what it can do, Scout offered "deals or
+discounts, I can't share those here" in 2 of 55 chats, against 0 of 25 before the voice
+change. It is open. The "does not carry it" rule also failed correct replies such as "We
+don't actually carry stoves" and now accepts them. Only the simulation's rule changed, not
+Scout.
+
+## 87. Search by meaning is planned in three steps, and none is built
+
+2026-12-09. A synonym misses: no product's name, description or tags hold "bag", so "a bag
+for hiking" can return nothing (entry 47). Ten products do not need the fix, so it is
+written down and not built. First, a derived index. The catalog stays the only source of
+truth and is never edited. A build step has the model write the words for what each product
+is, "bag, rucksack, pack" for the Backpack, and the saved words join the word index, so the
+search stays a word match and its tests stay offline. The saved file records a hash of the
+catalog it was built from, so a changed catalog with a stale file fails a test, and
+known-answer tests pin that "bag" finds the Backpack and "stove" finds nothing. Second, a
+fielded gate: the check for a named product reads only names and those saved words, so a
+word for where a thing is used, such as "trail", stops counting as something the store
+sells. Third, keywords plus embeddings, once wording varies more than saved words cover,
+with the model's `product` as the gate. Embeddings alone always return a nearest product, so
+they need a cut-off score measured on labelled questions, and they were off limits in this
+exercise.
