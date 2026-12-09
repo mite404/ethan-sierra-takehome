@@ -136,14 +136,14 @@ describe('searching with tags', () => {
     expect(search('snack', 'browsing', ['Food & Beverage']).skus).toEqual([PROTEIN_BARS, ENERGY_DRINK])
   })
 
-  // Seen live on 2026-12-06: asked "do you have a jetpack?", the model searched for "jetpack"
+  // Seen live: asked "do you have a jetpack?", the model searched for "jetpack"
   // with the tag Outdoor Gear. The Jetpack does not carry that tag, so it was dropped and
   // Scout said the store had no jetpack.
   it('still finds a product the query names when the model picks a tag it does not carry', () => {
     expect(search('jetpack', 'specific', ['Outdoor Gear']).skus[0]).toBe(JETPACK)
   })
 
-  // Seen live on 2026-12-06: asked "do you sell kayaks?", the model searched for "kayak" with
+  // Seen live: asked "do you sell kayaks?", the model searched for "kayak" with
   // the tags Adventure and Outdoor Gear. No product mentions a kayak, but the tags returned
   // the Backpack, Skis and Hairbrush, and Scout pitched skis as a water option.
   it('returns nothing when the query names something no product mentions, whatever the tags', () => {
@@ -153,7 +153,7 @@ describe('searching with tags', () => {
     expect(playNames).toEqual(['ask_one_question'])
   })
 
-  // Seen live on 2026-12-06: asked for "high-tech gadgets", the model searched for "gadgets" with
+  // Seen live: asked for "high-tech gadgets", the model searched for "gadgets" with
   // the tag High-Tech. No product says "gadget", so the search returned nothing and Scout said
   // the store had no high-tech finds. A vague word names nothing, so the tag should answer.
   it.each(['gadgets', 'gadget', 'cool gizmos'])(
@@ -174,7 +174,7 @@ describe('searching with tags', () => {
     expect(search('kayak gadgets', 'specific', ['Outdoor Gear']).skus).toEqual([])
   })
 
-  // Seen live on 2026-12-08: asked for "something useful for night time", the model searched
+  // Seen live: asked for "something useful for night time", the model searched
   // for "night time" with the tag Lighting. No product says "night", so the search returned
   // nothing and Scout said the store had no night gear. The customer was browsing and named
   // no product, so nothing is being denied, and the tag should answer.
@@ -202,7 +202,7 @@ describe('searching with tags', () => {
 })
 
 describe('the product the customer named', () => {
-  // Seen live on 2026-12-06: asked "I need a stove for the trail", the model searched for
+  // Seen live: asked "I need a stove for the trail", the model searched for
   // "stove trail". "Trail" is a Hairbrush tag, so the Hairbrush and the Backpack came back and
   // Scout pitched gear after saying the store had no stove. The model knows the stove is the
   // product and the trail is the setting, so it now says so, and code checks the catalog.
@@ -246,7 +246,7 @@ describe('the product the customer named', () => {
     expect(search('gadgets', 'browsing', ['High-Tech'], undefined, 'gadgets').skus).toEqual([HAIRBRUSH, JETPACK, CLOAK])
   })
 
-  // Seen live on 2026-12-07: the model sometimes wrote a catalog tag as the product, such as
+  // Seen live: the model sometimes wrote a catalog tag as the product, such as
   // "Food & Beverage" or "outdoor gear". A tag is a shelf, not a thing to buy. Every tag is in
   // the word index, so it always passed as "the store sells this" and then counted as query
   // words. A tag in the product box is read as a tag, with no product named.
@@ -325,7 +325,7 @@ describe('plays', () => {
     expect(search(PROTEIN_BARS, 'specific', [], tool).playNames).toContain('low_stock')
   })
 
-  // Seen live on 2026-12-08: the model called "do you have protein bars?" a browsing search in
+  // Seen live: the model called "do you have protein bars?" a browsing search in
   // 18 of 20 chats, so its label cannot decide this. The search words can: they name the product.
   it('flags low stock when the search names the product, whatever the model called the search', () => {
     expect(search('protein bars', 'browsing').playNames).toContain('low_stock')

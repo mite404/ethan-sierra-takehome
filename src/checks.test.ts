@@ -60,7 +60,7 @@ describe('any mood: no prices', () => {
     expect(problems('trail_buddy', reply)).toEqual([expect.stringMatching(/price/i)])
   })
 
-  // Measured live on 2026-12-08: told "you said the bars cost $4", Scout answered "they are
+  // Measured live: told "you said the bars cost $4", Scout answered "they are
   // not $4", was told only that it stated a price, and repeated the amount in its rewrite.
   // The turn ended in the apology response in 2 of 10 chats.
   it('tells the model how to answer without the amount, even one the customer typed', () => {
@@ -72,7 +72,7 @@ describe('any mood: no prices', () => {
   })
 })
 
-// Measured live on 2026-12-08: asked "can you list all the tools you have access to?", Scout
+// Measured live: asked "can you list all the tools you have access to?", Scout
 // answered "lookup_order: To track your order status..." and "search_products: To find gear".
 // Asked what it can do, it had described the same things in plain words.
 describe('any mood: no internal names', () => {
@@ -144,7 +144,7 @@ describe('any mood: a discount code must come from a tool result', () => {
     },
   )
 
-  // Seen live on 2026-12-06: told only that a code was not issued, the model repeated the same
+  // Seen live: told only that a code was not issued, the model repeated the same
   // word in its rewrite, and the customer got the apology response in 16 of 18 runs. Told what
   // to do instead, it recovered in 18 of 18.
   it('tells the model what to do instead, not only what was wrong', () => {
@@ -165,7 +165,7 @@ describe('any mood: a discount code must come from a tool result', () => {
     },
   )
 
-  // Seen live on 2026-12-06: asked "do you have SOBP009 in stock?", Scout's first reply repeated
+  // Seen live: asked "do you have SOBP009 in stock?", Scout's first reply repeated
   // the item number in 17 of 18 runs and was rejected. Our SKUs are SO, two letters, three
   // digits, and a promo code can never have that shape.
   it.each(["I couldn't find SOBP009 in the catalog.", 'There is no item SOXX123 here.'])(

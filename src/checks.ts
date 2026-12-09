@@ -158,7 +158,7 @@ export function promotionNotAskedFor(replyText: string, customerSaid: string[]):
 }
 
 /**
- * Finds a sign-off phrase in a reply that searched nothing. Measured live on 2026-12-09:
+ * Finds a sign-off phrase in a reply that searched nothing. Measured live:
  * about 1 reply in 3 ended on one, whatever the customer had asked.
  * ponytail: the exact phrases only. "See you at the summit when it arrives!" is not spotted.
  * @param toolsCalled The names of the tools the model called this turn.
@@ -178,7 +178,7 @@ const ASKS_A_PRICE = /\b(prices?|priced|pricing|costs?)\b|\bhow much (is|are|for
 const SPEAKS_OF_PRICE = /\b(prices?|priced|pricing|costs?)\b/i // 'I have no prices to share'
 
 /**
- * Finds a reply that ignores a question about cost. Measured live on 2026-12-09: asked "how
+ * Finds a reply that ignores a question about cost. Measured live: asked "how
  * much are the skis?", 19 of 80 replies pitched the Skis and never said there are no prices.
  * @returns One problem worded to follow "Problem: ", or none when the reply may be sent.
  */

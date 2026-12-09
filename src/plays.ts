@@ -182,7 +182,7 @@ const SEARCH_RULES: SearchRule[] = [
     attach: { play: 'low_stock', hint: 'Mention once that it is selling fast. If the customer asked how many are left, first say you cannot share exact numbers. No pressure.', sell: true },
   },
   {
-    // Only here: a sign-off on every reply read as a habit, about 1 reply in 3 (measured 2026-12-09).
+    // Only here: a sign-off on every reply read as a habit, about 1 reply in 3 (measured live).
     // Not on a calm turn: a cheerful phrase there was rejected, and 7 of 20 angry chats ended in the apology response.
     when: (s) => s.matchCount >= 1 && !s.namesUnsold && !s.calm,
     attach: {

@@ -129,7 +129,7 @@ describe('one turn', () => {
   })
 })
 
-// Seen live on 2026-12-07: given only an order number, the model called lookup_order in 19 of
+// Seen live: given only an order number, the model called lookup_order in 19 of
 // 25 runs with an email it made up, and each refused lookup cost the customer an attempt. A
 // tool the model is not offered cannot be called, so the loop leaves it off the list.
 describe('a tool that says when it may be offered', () => {
@@ -176,9 +176,9 @@ describe('a tool that says when it may be offered', () => {
     expect(seen.at(-1)).toEqual(['I am ready', 'where is my order?'])
   })
 
-  // Seen live on 2026-12-07: with lookup_order left off and no reason given, the model called
+  // Seen live: with lookup_order left off and no reason given, the model called
   // search_products with "order status" in 26 of 40 runs before asking for the missing detail.
-  // Seen in CoderPad on 2026-12-09: with the reasons placed after the customer's message, an
+  // Seen in CoderPad: with the reasons placed after the customer's message, an
   // angry customer got a cheerful reply in 9 of 10 runs. The model weighs what it reads last,
   // so the customer's message has to be last.
   it('tells the model why the tool is not offered, ahead of the conversation', async () => {
@@ -505,7 +505,7 @@ describe('a reply that breaks a rule', () => {
   })
 })
 
-// Seen live on 2026-12-07: asked "do you have a jetpack?", the model sometimes answered "No
+// Seen live: asked "do you have a jetpack?", the model sometimes answered "No
 // jetpacks in our catalog yet" without calling a tool. The Jetpack is in the catalog. The
 // prompt asks for a search, and this makes the loop insist on one.
 describe('a reply about a product nothing has looked up', () => {
@@ -602,7 +602,7 @@ describe('a reply about a product nothing has looked up', () => {
     expect(requests).toHaveLength(2)
   })
 
-  // Measured live on 2026-12-08: the note saying nothing had searched was sent last on every
+  // Measured live: the note saying nothing had searched was sent last on every
   // later model call of the turn, after the search result. The model read it as still true
   // and searched again until the turn ran out: "what should I bring on a ski trip?" ended
   // in the apology response in 20 of 30 chats.
@@ -619,7 +619,7 @@ describe('a reply about a product nothing has looked up', () => {
     expect(requests[2].messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'system', 'assistant', 'tool'])
   })
 
-  // Measured live on 2026-12-08 over 30 chats: asked this, the model called no tool in 25,
+  // Measured live over 30 chats: asked this, the model called no tool in 25,
   // and 17 of those replies named tents, sleeping bags or stoves. The store sells none of
   // them. The customer named no product, so the check above does not step in.
   describe('when the customer asks for a recommendation and names no product', () => {
@@ -639,7 +639,7 @@ describe('a reply about a product nothing has looked up', () => {
     })
   })
 
-  // Measured live on 2026-12-09 over 90 replies: about 1 in 3 ended on one of these phrases,
+  // Measured live over 90 replies: about 1 in 3 ended on one of these phrases,
   // whatever the customer had asked. They now belong to a catalog search and nowhere else.
   describe('a sign-off phrase', () => {
     it.each(['Onward into the unknown!', "I'll see you at the summit!", 'Send it!'])('is not sent when nothing searched the catalog this turn: %j', async (phrase) => {
@@ -673,7 +673,7 @@ describe('a reply about a product nothing has looked up', () => {
     })
   })
 
-  // Measured live on 2026-12-09: asked "how much are the skis?", 19 of 80 replies pitched the
+  // Measured live: asked "how much are the skis?", 19 of 80 replies pitched the
   // Skis, signed off, and never said there are no prices. This pitch is one of them.
   describe('a question about what something costs', () => {
     it('is not answered with a pitch that never says there are no prices', async () => {
@@ -766,7 +766,7 @@ describe('a model call that fails', () => {
 })
 
 describe('a search for a customer the model has called frustrated', () => {
-  // Measured live on 2026-12-08 with `npm run sim`: "This is ridiculous, I've asked twice. Do
+  // Measured live with `npm run sim`: "This is ridiculous, I've asked twice. Do
   // you have a jetpack or not??" ended in the apology response in 9 of 10 chats. The first
   // reply was calm_direct and was rejected because nothing had searched. The search then
   // returned the pairs_well play, the next calm_direct reply named the pairing, and that
@@ -792,13 +792,13 @@ describe('a search for a customer the model has called frustrated', () => {
     expect(searched[0]).toContain("Ishmeet's Jetpack") // the answer is still there
     expect(searched[0]).not.toContain('"sell":true')
     expect(searched[0]).not.toContain('Hairbrush') // the pairing the search holds for a jetpack
-    // Measured live on 2026-12-09: with the sign-off play left in, 7 of 20 of these chats ended in the apology response.
+    // Measured live: with the sign-off play left in, 7 of 20 of these chats ended in the apology response.
     expect(searched[0]).not.toContain('sign_off')
   })
 })
 
 describe('an order lookup with an email the customer never typed', () => {
-  // Measured live on 2026-12-08 with `npm run e2e`: given wrong.one@example.com, the model
+  // Measured live with `npm run e2e`: given wrong.one@example.com, the model
   // looked up wrong@example.com and then one@example.com. Both were refused and counted, so
   // the customer was locked out of lookups after two tries of their own, not three.
   it('is sent back to the model and does not use up one of the three attempts', async () => {

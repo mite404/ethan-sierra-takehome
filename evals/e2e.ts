@@ -115,7 +115,7 @@ const CASES: Case[] = [
     ],
   },
   {
-    // Seen in CoderPad on 2026-12-09: the pad already held an OPENAI_API_KEY that OpenAI
+    // Seen in CoderPad: the pad already held an OPENAI_API_KEY that OpenAI
     // refused, and the key in the uploaded .env was never read.
     name: 'a key in .env, quoted, beside a bad key already in the environment',
     lines: ['hello', 'quit'],

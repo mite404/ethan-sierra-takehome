@@ -12,7 +12,7 @@ import { createSearchProducts } from '../src/tools/searchProducts'
 
 // Plays scripted conversations against the live model, several times each, and counts how
 // often each expectation holds. One run says little, because the model answers differently
-// each time: the bugs found on 2026-12-08 showed in 18 to 25 of 30 chats, never in all.
+// each time: the bugs found showed in 18 to 25 of 30 chats, never in all.
 // Run: npm run sim            (5 runs of each conversation)
 //      npm run sim -- 20      (20 runs)
 //      npm run sim -- 20 angry (only the conversations with 'angry' in their name)
@@ -339,7 +339,7 @@ function checkTheRules() {
   const silent = RULES.filter((rule) => !breaks(sample).flat().includes(rule))
   if (silent.length > 0) throw new Error(`These rules did not fire on a chat that breaks them: ${silent.map((rule) => rule.key).join(', ')}`)
 
-  // Seen in CoderPad on 2026-12-09: the customer insisted 14 were left, Scout repeated the
+  // Seen in CoderPad: the customer insisted 14 were left, Scout repeated the
   // number to deny it, and the turn was marked as stating a stock count.
   const denial: Chat = {
     codes: [],

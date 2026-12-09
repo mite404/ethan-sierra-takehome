@@ -174,7 +174,7 @@ describe('what an error says', () => {
     await expect(model(await aRealRequest())).rejects.toThrow(/^OpenAI 502$/)
   })
 
-  // Seen live on 2026-12-07: OpenAI's "rejected key" message repeats the key back. A long key
+  // Seen live: OpenAI's "rejected key" message repeats the key back. A long key
   // comes masked to its start and last four characters, which says which key is bad without
   // giving it away, so it stays. A short key comes back whole, so the client masks it itself.
   const KEY_HELP = 'You can find your API key at https://platform.openai.com/account/api-keys.'
