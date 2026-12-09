@@ -754,6 +754,8 @@ describe('a search for a customer the model has called frustrated', () => {
     expect(searched[0]).toContain("Ishmeet's Jetpack") // the answer is still there
     expect(searched[0]).not.toContain('"sell":true')
     expect(searched[0]).not.toContain('Hairbrush') // the pairing the search holds for a jetpack
+    // Measured live on 2026-12-09: with the sign-off play left in, 7 of 20 of these chats ended in the apology response.
+    expect(searched[0]).not.toContain('sign_off')
   })
 })
 
