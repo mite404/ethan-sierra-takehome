@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { readApiKey } from './key'
 
 // The brief asks for the key in a file the code reads. CoderPad also exports an
-// OPENAI_API_KEY of its own that OpenAI refuses, so the file has to win (ADR 79).
+// OPENAI_API_KEY of its own that OpenAI refuses, so the file has to win.
 // Scout, the e2e runner and the simulations all get their key from this one function.
 
 const FROM_FILE = 'sk-from-the-file'

@@ -5,7 +5,7 @@ import { parseEnv } from 'node:util'
 /**
  * Finds the OpenAI API key: the one in the folder's `.env` file, or else the one in the
  * environment. The file is read first, the reverse of the usual order, because CoderPad
- * exports an OPENAI_API_KEY of its own that OpenAI refuses (ADR 79).
+ * exports an OPENAI_API_KEY of its own that OpenAI refuses.
  * @param folder Where to look for `.env`. Left out, the folder the program was started from.
  * @returns The key, or undefined when neither place holds one.
  */

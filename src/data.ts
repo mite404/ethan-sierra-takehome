@@ -2,8 +2,7 @@ import { z } from 'zod'
 import catalogJson from '../data/ProductCatalog.json'
 import ordersJson from '../data/CustomerOrders.json'
 
-// Both schemas are strict: Sierra's datasets stay exactly as given (ADR 27),
-// so a missing, mistyped, or added field stops the app at startup.
+// Both schemas are strict, so a missing, mistyped, or added field stops the app at startup.
 const OrderSchema = z.strictObject({
   CustomerName: z.string(),
   Email: z.string(),

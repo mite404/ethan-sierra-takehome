@@ -89,7 +89,7 @@ function hideTypedAhead(typing: Interface, line: string) {
 
 // Draws the status line in dim italics, or erases it. Its dots fill in from left to right
 // and start over: 'thinking.', 'thinking..', 'thinking...'.
-// Piped output gets nothing, so a saved transcript holds no escape codes (ADR 32).
+// Piped output gets nothing, so a saved transcript holds no escape codes.
 function showStatus(text: string | null) {
   if (!process.stdout.isTTY) return
   clearInterval(dots)

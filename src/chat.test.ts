@@ -309,7 +309,7 @@ describe('a chat that a tool has closed', () => {
 })
 
 // One line that says what Scout is doing while the customer waits. Code writes it, never
-// the model (ADR 32).
+// the model.
 describe('the status line', () => {
   it('reads "thinking..." during a model call and the tool\'s own phrase during a tool call, and is erased before the reply prints', async () => {
     const { chat, timeline } = setup(['where is my order?'], [CALLS_LOOKUP, 'Delivered!'])

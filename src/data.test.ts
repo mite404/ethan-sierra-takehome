@@ -73,7 +73,6 @@ describe('parseCatalog', () => {
     expect(() => parseCatalog([{ ...validProduct, Inventory: '5' }])).toThrow(/Inventory/)
   })
 
-  // ADR 27: the datasets stay exactly as Sierra gave them.
   it('rejects a field Sierra did not give us', () => {
     expect(() => parseCatalog([{ ...validProduct, Returnable: true }])).toThrow(/Returnable/)
   })
