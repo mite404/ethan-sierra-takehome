@@ -178,15 +178,18 @@ describe('a tool that says when it may be offered', () => {
 
   // Seen live on 2026-12-07: with lookup_order left off and no reason given, the model called
   // search_products with "order status" in 26 of 40 runs before asking for the missing detail.
-  it('tells the model why the tool is not offered, as the last message of the request', async () => {
+  // Seen in CoderPad on 2026-12-09: with the reasons placed after the customer's message, an
+  // angry customer got a cheerful reply in 9 of 10 runs. The model weighs what it reads last,
+  // so the customer's message has to be last.
+  it('tells the model why the tool is not offered, ahead of the conversation', async () => {
     const { agent, requests } = setupWithGatedTool(says('trail_buddy', 'Say the word.'))
 
     await agent.turn('where is my order?')
 
     expect(requests[0].messages).toEqual([
       { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user', content: 'where is my order?' },
       { role: 'system', content: NOT_READY_NOTE },
+      { role: 'user', content: 'where is my order?' },
     ])
   })
 
