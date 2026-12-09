@@ -934,3 +934,19 @@ applies to this one key only. `.env` is not in git, so it has to be added to the
 hand. An e2e case starts the app with a refused token in the environment and the real key in
 `.env`, and every e2e case now starts in a folder of its own so a real `.env` in the repo
 cannot reach it.
+
+## 80. A refused lookup asks for the order number, in the same words every time
+
+2026-12-09. After a refused lookup the hint said to ask the customer to check both details.
+Scout sometimes turned that into "send them again" (2 of 10 chats), which reads as if both
+must be retyped in one message, although the tool reads everything typed in the chat and one
+corrected detail is enough. The hint now says: say you couldn't find that order number under
+that email, ask them to double-check the order number, and that they only need to send the
+detail they correct. Replaying the chat with a wrong order number, Scout asked for the order
+number in 10 of 10 and for both again in 0 of 10, and the corrected number alone then found
+the order in 10 of 10. The sentence is the same whichever detail was wrong, which keeps ADR
+25: with a wrong email the replies read the same in 10 of 10, and none said the email was
+right. Tradeoff: a customer who mistyped their email is asked to recheck an order number
+that was fine, and "under that email" is their only cue. Rejected: naming the wrong detail
+only when the email belongs to a customer, because the choice of reply would then show which
+emails are customers. The counts come from one scripted chat and are a sample.
