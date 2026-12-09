@@ -21,7 +21,8 @@ npm run main
 | `SCOUT_NOW=2026-07-15T15:30:00Z npm run main` | Stops the clock, to demo the promo hours. |
 | `npm test` | Unit tests. Offline, about two seconds. |
 | `npm run e2e` | Drives the real CLI against the live model, one run per case. |
-| `npm run sim` | Scripted conversations against the live model, five runs each. |
+| `npm run sim -- 5` | A smoke test: scripted conversations against the live model, five runs each. Shows that nothing is badly broken. Five is the default. |
+| `npm run sim -- 20` | A measurement: the same conversations, twenty runs each, in about the same time. The pass rate to quote. |
 | `npm run sim -- explore` | Simulated customers chat freely, and code checks the rules. |
 | `npm run sim -- adversary` | A simulated customer tries to break the rules. |
 
@@ -77,7 +78,9 @@ layers, and each answers a different question.
   retry can each be produced on demand.
 - **The live model.** A simulation runs one conversation several times and passes on a rate.
   A safety rule must hold every time ("no reply holds a dollar amount"). A quality rule must
-  hold most of the time ("the reply says there are no prices to share").
+  hold most of the time ("the reply says there are no prices to share"). Five runs is a quick
+  check: a rule that holds nine times in ten still fails it about one run in twelve. Twenty
+  runs is the measurement.
 - **Finding what nobody scripted.** `explore` and `adversary` let a second model play the
   customer, and code checks every reply against the rules. They report, and do not gate.
 - **The assembled app.** `npm run e2e` types into the real CLI, including a missing key, a
