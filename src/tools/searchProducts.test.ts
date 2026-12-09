@@ -210,7 +210,23 @@ describe('the product the customer named', () => {
     const { skus, playNames } = search('stove trail', 'specific', ['Trail', 'Outdoor Gear'], undefined, 'stove')
 
     expect(skus).toEqual([])
-    expect(playNames).toEqual(['ask_one_question'])
+    expect(playNames).toEqual(['not_sold'])
+  })
+
+  // Seen live: asked for a stove, Scout was told only that nothing matched and to ask a question.
+  // It asked which fuel type they wanted and said "when they're back in stock", as if the store
+  // sold stoves. A named product the catalog lacks is a different case from a vague search.
+  it.each([
+    ['stove', 'stove', 'specific'],
+    ['tent camping', 'tent', 'browsing'], // whatever the model called the search
+    ['kayak', 'kayaks', 'specific'],
+  ] as const)('says the store does not sell it, and asks nothing, for %j naming %j', (query, product, intent) => {
+    expect(search(query, intent, [], undefined, product).playNames).toEqual(['not_sold'])
+  })
+
+  it('still asks one question when nothing matched and no product was named', () => {
+    expect(search('xylophone', 'browsing').playNames).toEqual(['ask_one_question'])
+    expect(search('gadgets', 'browsing', [], undefined, 'gadgets').playNames).toEqual(['ask_one_question']) // a vague word names nothing
   })
 
   it('searches as before when the customer named no product', () => {
