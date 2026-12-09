@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { readApiKey } from '../src/key'
 
 // Drives the real CLI the way a customer does: starts `src/index.ts`, types lines into it,
 // and reads what it printed. The specs test each part with a fake model, and the simulations
@@ -24,6 +25,9 @@ const noStackTrace = (run: Run) => !/^\s+at /m.test(run.stderr + run.stdout)
 // A login token in place of an API key. OpenAI answers it with 401 "not from a valid issuer".
 const NOT_AN_API_KEY = 'eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJodHRwczovL2V4YW1wbGUuY29tIn0.c2lnbmF0dXJl'
 const REPO = process.cwd() // npm runs this from the repo root
+// The key Scout would use if started here: the repo's .env, or else the environment. Each
+// case gets it through the environment, unless the case sets a key of its own.
+const API_KEY = readApiKey() ?? ''
 const ESCAPE = '\u001b' // starts every colour and cursor code
 // Scout's replies, counted by the lines that start one. The greeting has no label.
 const scoutReplies = (run: Run) => run.stdout.match(/^Scout: /gm)?.length ?? 0
@@ -114,7 +118,7 @@ const CASES: Case[] = [
     name: 'a key in .env, quoted, beside a bad key already in the environment',
     lines: ['hello', 'quit'],
     env: { OPENAI_API_KEY: NOT_AN_API_KEY },
-    dotenv: `OPENAI_API_KEY="${process.env.OPENAI_API_KEY ?? ''}"\n`,
+    dotenv: `OPENAI_API_KEY="${API_KEY}"\n`,
     checks: [
       ['exits with code 0', (run) => run.code === 0],
       ['Scout replies, so the key in .env was the one used', (run) => scoutReplies(run) === 1],
@@ -190,7 +194,7 @@ function chat(c: Case): Promise<Run> {
     // repo never reaches a case. --prefix tells npx to find tsx in the repo from there.
     const cwd = mkdtempSync(join(tmpdir(), 'scout-e2e-'))
     writeFileSync(join(cwd, '.env'), c.dotenv ?? '')
-    const child = spawn('npx', ['--prefix', REPO, 'tsx', join(REPO, 'src/index.ts'), '--trace'], { cwd, env: { ...process.env, ...c.env }, detached: c.interrupt !== undefined })
+    const child = spawn('npx', ['--prefix', REPO, 'tsx', join(REPO, 'src/index.ts'), '--trace'], { cwd, env: { ...process.env, OPENAI_API_KEY: API_KEY, ...c.env }, detached: c.interrupt !== undefined })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (chunk: Buffer) => {

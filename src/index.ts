@@ -1,8 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs'
 import { createInterface, type Interface } from 'node:readline'
-import { parseEnv, stripVTControlCharacters, styleText } from 'node:util'
+import { stripVTControlCharacters, styleText } from 'node:util'
 import { createAgent } from './agent'
 import { GOODBYE, runChat } from './chat'
+import { readApiKey } from './key'
 import { showLogo } from './logo'
 import { createOpenAIModel } from './openai'
 import { SYSTEM_PROMPT } from './prompts'
@@ -113,17 +113,8 @@ function stop(reason: string): never {
   process.exit(1)
 }
 
-// The key in a .env file in the start folder, if there is one. It is read before the
-// environment because CoderPad exports its own OPENAI_API_KEY, which OpenAI refuses (ADR 79).
-function keyFromDotEnv(): string | undefined {
-  if (!existsSync('.env')) return undefined
-  // file text -> { NAME: value } -> key or undefined. These Node types call the result a
-  // plain object, so the cast names its real shape.
-  return (parseEnv(readFileSync('.env', 'utf8')) as NodeJS.Dict<string>).OPENAI_API_KEY
-}
-
 async function main() {
-  const apiKey = keyFromDotEnv() || process.env.OPENAI_API_KEY
+  const apiKey = readApiKey() // .env in the start folder, or else the environment
   if (!apiKey) stop(MISSING_KEY)
 
   const trace = process.argv.includes('--trace')

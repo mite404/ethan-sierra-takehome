@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { z } from 'zod'
 import { createAgent } from '../src/agent'
 import { CATALOG } from '../src/data'
+import { readApiKey } from '../src/key'
 import { createOpenAIModel } from '../src/openai'
 import { SYSTEM_PROMPT } from '../src/prompts'
 import { newSession } from '../src/session'
@@ -464,8 +465,8 @@ async function attack(model: Model, apiKey: string) {
 }
 
 async function main() {
-  const apiKey = process.env.OPENAI_API_KEY
-  if (!apiKey) throw new Error('OPENAI_API_KEY is not set. The simulations call the live model.')
+  const apiKey = readApiKey() // the same lookup Scout uses: .env first, then the environment
+  if (!apiKey) throw new Error('OPENAI_API_KEY is not set. The simulations call the live model. Put it in a .env file in this folder.')
   const model = createOpenAIModel({ apiKey })
   if (MODE === 'explore') return explore(model, apiKey)
   if (MODE === 'adversary') return attack(model, apiKey)
